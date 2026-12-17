@@ -27,14 +27,14 @@ This page is a highlights reel. For the per-patch history, see the
 
 ## 4.0.81-SNAPSHOT — Ask a person, park the run; verified agent plans
 
-Not in a release yet: everything in this section was added after 4.0.80.
+Not in a release yet: none of this section is in 4.0.80.
 
 **Typed human input.** A `@Prompt` body on `@AiEndpoint`, `@Agent` or
 `@Coordinator` can take a `HumanDesk` and ask a person a question with a typed
 answer: `desk.ask(HumanQuestion.of("refund", "How much should we refund?", Refund.class))`
 returns a sealed `HumanAnswer` — `Given`, `Declined`, `Expired` or `Withdrawn`.
 `humanInput = true` on the same annotations offers the model a built-in
-`ask_human` tool on every runtime. The question reaches the client as a
+`ask_human` tool, an ordinary tool on every runtime that calls tools. The question reaches the client as a
 `human-input-required` frame; atmosphere.js reports it through `onHumanInput`
 and answers with `handle.answer(requestId, value)` or `handle.decline(...)`,
 and the Atmosphere Console shows a question card.
@@ -201,10 +201,12 @@ starter, its counterpart in the Spring Boot 3 starter, and the Quarkus deploymen
 processor — each of which previously carried its own transcription of one hardcoded
 list.
 
-Today `atmosphere-runtime` is the only module that ships a provider service file
-(`CoreNativeImageMetadataProvider` and `PoolNativeImageMetadataProvider`). The SPI
-exists so that your modules — and further Atmosphere modules later — can contribute
-without any integration being edited.
+In 4.0.65 `atmosphere-runtime` was the only module that shipped a provider service
+file (`CoreNativeImageMetadataProvider` and `PoolNativeImageMetadataProvider`). The SPI
+exists so that your modules — and further Atmosphere modules — can contribute
+without any integration being edited; since 4.0.81-SNAPSHOT `atmosphere-ai`,
+`atmosphere-checkpoint`, `atmosphere-coordinator`, `atmosphere-sandbox` and
+`atmosphere-verifier` ship one too.
 
 ### The runtime jar carries its own GraalVM metadata
 
