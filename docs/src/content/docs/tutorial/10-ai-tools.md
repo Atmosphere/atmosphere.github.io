@@ -461,7 +461,7 @@ The built-in Atmosphere Console at `/atmosphere/console/` renders approval promp
 - `ApprovalGateExecutor` wraps the `ToolExecutor` for `@RequiresApproval` tools
 - `ApprovalRegistry` tracks pending approvals per session as `CompletableFuture<Boolean>`
 - `AiEndpointHandler` fast-paths `/__approval/` messages to the registry before prompt dispatch
-- On transport reconnect, a fallback scan across all active sessions ensures the approval reaches the parked thread
+- An answer that arrives on a connection holding no pending approval with that id (a transport reconnect changed the resource, or another node received it) is not matched against other sessions; the approval times out unless the application turns on the [cluster approval relay](/docs/reference/ai/#approve-on-any-node-cluster-relay)
 
 See [AI / LLM Reference](/docs/reference/ai/) for the full SPI details.
 

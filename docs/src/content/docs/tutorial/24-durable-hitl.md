@@ -68,9 +68,18 @@ the sample has to wire them and so will yours:
   over the same WebSocket/SSE channel as the agent stream, not HTTP
   endpoints. `ApprovalRegistry.resolve(String)` parses them out of the
   inbound message flow inside `AgentProcessor`, `CoordinatorProcessor`,
-  and `AgUiHandler`. They cannot reach a JVM that does not have the
-  pending approval id in its in-process map, so they are scoped to one
-  live session.
+  and `AgUiHandler`. By default they cannot reach a JVM that does not
+  have the pending approval id in its in-process map, so they are scoped
+  to one live session. An application can turn on the cluster approval
+  relay (`atmosphere.ai.approval.cluster-relay=true`, off by default):
+  an answer that lands on another node of the cluster over the
+  WebSocket path is then re-broadcast on a cluster channel and resolved
+  by the node that holds the approval — see
+  [Approve on any node](/docs/reference/ai/#approve-on-any-node-cluster-relay).
+  That needs a cluster broadcaster and a trusted cluster bus, and it is
+  still in memory: the pending approval does not survive a restart of
+  the node that holds it, and answers over A2A and AG-UI are not
+  relayed.
 
 A question a `@Prompt` body asks a person through `HumanDesk` is the other
 durable path: with durable runs on, a question that outlives its turn parks

@@ -703,6 +703,14 @@ Configure the built-in client with environment variables:
 | `LLM_API_KEY` | API key (or `GEMINI_API_KEY` for Gemini) | -- |
 | `LLM_BASE_URL` | Override endpoint (auto-detected from model name) | auto |
 
+The `atmosphere.ai.*` knobs (`temperature`, `max-tokens`, `stream.idle-timeout`, `approval.cluster-relay`, …) are resolved per application, first non-blank value wins: the JVM system property (`-Datmosphere.ai.temperature=0.2`), then the knob's environment variable (`LLM_TEMPERATURE=0.2`), then the application's own configuration — `application.yml` / `application.properties` with either Spring Boot starter, `application.properties` with the Quarkus extension (same key, no `quarkus.` prefix), or the framework's init-params on a plain servlet or embedded server.
+
+### Stream idle timeout
+
+`atmosphere.ai.stream.idle-timeout` (env `LLM_STREAM_IDLE_TIMEOUT`, default `5m`; also `500ms`, `90s`, ISO-8601 `PT5M` or a bare number of seconds; `0` turns it off) is how long the model of a turn may send nothing before the turn ends with one `TimeoutException` ("The model sent nothing for <bound> (atmosphere.ai.stream.idle-timeout)") and its model call is cancelled through the runtime's own `ExecutionHandle.cancel()`. The default leaves room for a reasoning model that sends nothing while it thinks.
+
+Every runtime's turn has one `StreamIdleWatchdog` (`org.atmosphere.ai`), whose clock starts with the turn, so a provider that never sends its response headers is bounded too. Every write the turn makes to its session counts as activity. A tool that runs through `ToolExecutionHelper`, the approval it waits for, and a retry backoff pause the clock: they are not idle time. The timeout is the turn's only terminal — listeners see `onError` once — and later output of the cancelled call is dropped. An `@AiTool` may declare the watchdog as a parameter. Shipped in 4.0.78.
+
 ## Key Components
 
 | Class | Description |
@@ -769,7 +777,19 @@ Default timeout: 5 minutes. Configurable via `@RequiresApproval(timeoutSeconds =
 3. The session emits `AiEvent.ApprovalRequired` to the client
 4. `AiEndpointHandler` fast-paths `/__approval/` messages to the session's `ApprovalRegistry` (before prompt dispatch)
 5. `ApprovalRegistry.tryResolve()` completes the future, unparking the virtual thread
-6. On transport reconnect, a fallback scan across all active sessions ensures the approval reaches the parked thread
+6. An answer that arrives on a connection holding no pending approval with that id (a transport reconnect changed the resource, or a load balancer sent it to another node) is not matched against other sessions: it is logged and the approval times out — unless the application turns on the cluster relay below
+
+### Approve on any node (cluster relay)
+
+A tool approval parks on the node that ran the turn. Behind a load balancer the reviewer's answer can reach another node, which does not hold it. With `atmosphere.ai.approval.cluster-relay=true` (env `LLM_APPROVAL_CLUSTER_RELAY`; **off by default**), the application's AI endpoint handler — the WebSocket path of `@AiEndpoint`, `@Agent` and `@Coordinator` — installs `ClusterApprovalRelay` on its first request. An answer a node cannot resolve is re-broadcast on the `/__atmosphere/approvals` channel of the application's broadcaster factory, and the node that holds the approval resolves it.
+
+- **It needs a cluster broadcaster** ([Redis](/docs/infrastructure/redis/), [Kafka](/docs/infrastructure/kafka/) or `ClusterBroadcastFilter`) to leave the node; without one the broadcast stays node-local.
+- **Trusted bus only.** A relayed answer — which can carry reviewer-edited tool arguments — is resolved by approval id on whichever node holds it, so turn the relay on only where the cluster bus is trusted. A receiving node never re-publishes a relayed answer.
+- **Per application.** Each application in a JVM has its own relay or none, and the application's shutdown removes it. The key follows the [knob precedence](#configuration): system property, then environment variable, then the application's own configuration.
+- **Still in memory.** The relay moves an answer between live nodes; a pending approval still does not survive a restart of the node that holds it.
+- **Not for human input.** An answer to a question a `@Prompt` body asked through `HumanDesk` (`/__approval/hin_…`) is never relayed: it must reach the node whose turn asked it. Answers over A2A and AG-UI are not relayed either.
+
+Not in a release yet: the key and the installation are on `main` (4.0.81-SNAPSHOT); in 4.0.80 and earlier nothing installed the relay.
 
 ### ADK ToolConfirmation Bridge
 
