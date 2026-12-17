@@ -55,6 +55,7 @@ public class MyAgent {
 | `headless` | `boolean` | `false` | When `true`, no WebSocket UI handler is registered — agent operates as a headless A2A/MCP service only. |
 | `harness` | `Harness[]` | `{Harness.ALL}` | The [harness](/docs/agents/harness/) features attached to this agent — batteries-included by default: `ALL` expands to `{MEMORY, CACHE, DELEGATION, PLANNING, FILESYSTEM}`. Narrow the set (e.g. `harness = {Harness.MEMORY}`) or declare `harness = {}` to opt the agent down to a bare loop. The app-wide kill switch and `exclude-paths` beat this attribute. Does not apply to [headless](#full-stack-vs-headless-mode) agents — no prompt loop, nothing to complete. |
 | `responseAs` | `Class<?>` | `Void.class` | Target Java type for structured output from this agent. Mirrors `@AiEndpoint#responseAs()`. |
+| `humanInput` | `boolean` | `false` | Offer the model the built-in `ask_human` tool, so it can ask a person a question; see [Human Input](/docs/reference/human-input/). |
 
 ## What `@Agent` Wires
 

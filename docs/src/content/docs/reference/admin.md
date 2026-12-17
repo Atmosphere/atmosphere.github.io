@@ -222,7 +222,7 @@ Agent: [calls atmosphere_list_agents] There are 5 agents registered:
 Write tools (`atmosphere_broadcast`, `atmosphere_disconnect_resource`, etc.) are opt-in:
 
 ```properties
-atmosphere.admin.mcp-write-tools=true
+atmosphere.admin-mcp-write-tools=true
 ```
 
 ### Parked-run tools
@@ -263,7 +263,7 @@ public ControlAuthorizer controlAuthorizer() {
 |----------|---------|-------------|
 | `atmosphere.admin.enabled` | `true` | Master kill switch |
 | `atmosphere.admin.mcp-tools` | `true` | Register read MCP tools |
-| `atmosphere.admin.mcp-write-tools` | `false` | Register write MCP tools (dangerous) |
+| `atmosphere.admin-mcp-write-tools` | `false` | Register write MCP tools (dangerous); a top-level `atmosphere.*` property, so note the hyphen after `admin` |
 | `atmosphere.admin.http-write-enabled` | `false` | Gate for mutating REST endpoints (workflow, evals, governance kill switch, broadcast, disconnect, cancel) |
 
 ## Single-dep Enterprise Console Bundle

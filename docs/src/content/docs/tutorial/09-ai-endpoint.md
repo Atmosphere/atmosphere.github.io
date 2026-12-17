@@ -43,6 +43,7 @@ A chat endpoint that:
 | `requires` | `AiCapability[]` | `{}` | Backend capabilities this endpoint requires (fails fast at startup if not satisfied) |
 | `model` | `String` | `""` | Override the model name for this endpoint (otherwise uses `AiConfig.get().model()`) |
 | `filters` | `Class<? extends BroadcastFilter>[]` | `{}` | Broadcast filters for this endpoint's Broadcaster |
+| `humanInput` | `boolean` | `false` | Offer the model the built-in `ask_human` tool, so it can ask a person a question; see [Human Input](/docs/reference/human-input/) |
 
 The framework automatically:
 
@@ -217,7 +218,7 @@ The `seq` field is a monotonically increasing counter for deduplication on recon
 
 `StreamingSession.emit(AiEvent)` sends structured events to the client alongside text. This enables rich real-time UIs that show tool activity, agent steps, and progressive entity rendering.
 
-`AiEvent` is a sealed interface with 15 event types:
+`AiEvent` is a sealed interface with 20 event types:
 
 | Event Type | Description |
 |-----------|-------------|
@@ -233,6 +234,11 @@ The `seq` field is a monotonically increasing counter for deduplication on recon
 | `RoutingDecision(from, to, reason)` | Backend routing changed |
 | `Handoff(fromAgent, toAgent, reason)` | Control handed from one agent to another |
 | `ApprovalRequired(approvalId, toolName, arguments, message, expiresIn)` | A tool call is paused awaiting human approval |
+| `HumanInputRequired(requestId, questionKey, prompt, jsonSchema, context, expiresIn)` | A typed question waits for a person's answer ([Human Input](/docs/reference/human-input/)) |
+| `PlanUpdate(steps, goal, ...)` | The agent's plan changed (every `write_todos` call) |
+| `ReasoningDelta(text, redacted)` | A chunk of the model's reasoning stream |
+| `ReasoningComplete(signature)` | The reasoning stream closed |
+| `Citation(text, start, end, ...)` | A source citation attached to a span of the answer |
 | `Progress(message, percentage)` | Progress update |
 | `Error(message, code, recoverable)` | Structured error |
 | `Complete(summary, usage)` | Stream complete with usage stats |
@@ -770,7 +776,7 @@ The `samples/spring-boot-ai-chat/` sample contains the complete `AiChat` endpoin
 | `@AiEndpoint` | Annotation that wires up an AI chat endpoint with streaming, lifecycle, and configuration |
 | `@Prompt` | Marks the method that handles user messages (invoked on a virtual thread) |
 | `StreamingSession` | SPI for pushing streaming texts to clients: `send()`, `stream()`, `emit()`, `sendContent()` |
-| `AiEvent` | Sealed interface with 15 structured event types (tool calls, agent steps, handoffs, approvals, entities, errors) |
+| `AiEvent` | Sealed interface with 20 structured event types (tool calls, agent steps, handoffs, approvals, human-input questions, entities, reasoning, citations, errors) |
 | `AiRequest` | Immutable record carrying message, identity fields, history, and metadata |
 | `Content` | Sealed interface for multi-modal content (text, images, files) |
 | `AiConfig` | Global LLM configuration (model, API key, base URL) |

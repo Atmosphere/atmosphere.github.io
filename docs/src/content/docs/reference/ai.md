@@ -661,7 +661,7 @@ Configure the built-in client with environment variables:
 | `@Param` | Describes a tool parameter's name, description, and required flag |
 | `AgentRuntime` | SPI for AI framework backends (ServiceLoader-discovered) |
 | `AiRequest` | Framework-agnostic request record (message, systemPrompt, model, userId, sessionId, agentId, conversationId, metadata) |
-| `AiEvent` | Sealed interface: 15 structured event types (TextDelta, ToolStart, ToolResult, AgentStep, EntityStart, Handoff, ApprovalRequired, etc.) |
+| `AiEvent` | Sealed interface: 20 structured event types (TextDelta, ToolStart, ToolResult, AgentStep, EntityStart, Handoff, ApprovalRequired, HumanInputRequired, etc.) |
 | `AiCapability` | Enum for endpoint capability requirements (TEXT_STREAMING, TOOL_CALLING, STRUCTURED_OUTPUT, etc.) |
 | `AiInterceptor` | Pre/post processing hooks for RAG, guardrails, logging |
 | `AiConversationMemory` | SPI for conversation history storage |
@@ -824,7 +824,7 @@ Execution order: `preProcess` runs FIFO, `postProcess` runs LIFO, `onDisconnect`
 
 ## AiEvent Model
 
-The `AiEvent` sealed interface provides 15 structured event types emitted via `session.emit()`. All runtimes map their native events to this common model.
+The `AiEvent` sealed interface provides 20 structured event types emitted via `session.emit()`. All runtimes map their native events to this common model.
 
 | Event | Description |
 |-------|-------------|
@@ -840,6 +840,10 @@ The `AiEvent` sealed interface provides 15 structured event types emitted via `s
 | `Progress` | Long-running operation status |
 | `Handoff` | Agent handoff notification |
 | `ApprovalRequired` | Human approval gate |
+| `HumanInputRequired` | A typed question waiting for a person (`human-input-required`); see [Human Input](/docs/reference/human-input/) |
+| `PlanUpdate` | The agent's plan changed (every `write_todos` call) |
+| `ReasoningDelta` / `ReasoningComplete` | A chunk of the model's reasoning stream; the reasoning stream closed |
+| `Citation` | A source citation attached to a span of the streamed answer |
 | `Error` | Error with recovery hint |
 | `Complete` | Stream completed with usage metadata |
 

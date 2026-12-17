@@ -72,6 +72,12 @@ the sample has to wire them and so will yours:
   pending approval id in its in-process map, so they are scoped to one
   live session.
 
+A question a `@Prompt` body asks a person through `HumanDesk` is the other
+durable path: with durable runs on, a question that outlives its turn parks
+the run in the effect journal and survives a restart, and the answer — sent on
+the same `/__approval/` channel — wakes it. See
+[Human Input (HumanDesk)](/docs/reference/human-input/#parked-runs).
+
 Durable HITL bypasses both of those constraints by capturing the
 analyzer's completion **as a checkpoint**, not as a parked approval,
 and exposing the checkpoint store over an app-level REST API the

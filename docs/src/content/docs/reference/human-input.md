@@ -85,8 +85,9 @@ public class Publisher { ... }
 - **It waits live** — bounded by its 5-minute timeout and the turn's deadline —
   and **never parks** the run. The generic tool execution timeout does not apply
   to it.
-- **Every runtime:** it is an ordinary tool run by `ToolExecutionHelper`, so it
-  is offered on every `AgentRuntime`.
+- **Any runtime that calls tools:** it is an ordinary `ToolDefinition` run by
+  `ToolExecutionHelper`, so it goes wherever the endpoint's other tools go —
+  every runtime that declares `TOOL_CALLING`.
 - **Where nobody can answer:** the OpenAI-compatible, batch and channel surfaces
   answer the tool at once that nobody can be asked; an agent's or coordinator's
   MCP surface leaves it out, and a headless agent does not register it. A tool
@@ -184,7 +185,8 @@ install the application's park timers over them.
 ```properties
 # Spring Boot
 atmosphere.durable-runs.enabled=true
-atmosphere.ai.human.max-parked-runs=256     # 256 when unset; 0 turns parking off
+# 256 when unset; 0 turns parking off for new questions
+atmosphere.ai.human.max-parked-runs=256
 
 # Quarkus (max-parked-runs is read at run time)
 quarkus.atmosphere.durable-runs.enabled=true
@@ -281,7 +283,7 @@ another node is not delivered there.
 
 `atmosphere-admin` registers three MCP tools over the parked runs of the
 application it serves. They are registered with the admin's MCP write tools
-(`atmosphere.admin.mcp-write-tools=true` on the Spring Boot starters), each
+(`atmosphere.admin-mcp-write-tools=true` on the Spring Boot starters; the Quarkus admin extension does not register the admin MCP tools), each
 gated by the `ControlAuthorizer` and audit-logged:
 
 | Tool | Authorizer action | What it does |
