@@ -54,11 +54,11 @@ Every answer's `confidence()` is the same `AiConfidence` a streamed turn carries
 
 `DecisionModelResolver.resolve()` returns, in order:
 
-1. the available `META-INF/services/org.atmosphere.ai.decision.DecisionModel` registration with the highest `priority()`;
+1. the available model with the highest `priority()` among the application's own registered models and the `META-INF/services/org.atmosphere.ai.decision.DecisionModel` registrations. An application hands its own model in with `DecisionModelResolver.register(environment, model)` — on a tie it wins. The resolver never closes a registered model; the registration is dropped when its `Registration` is closed or the application's `AiEnvironment` closes, and an application holds at most 16 (`MAX_REGISTRATIONS`). The [Spring AI adapter](/docs/integrations/spring-ai/#decision-models) registers a Spring AI 2.1 decision model bean this way;
 2. otherwise a `RuntimeDecisionModel` over the resolved `AgentRuntime`, but only if that runtime is not the demo fallback. A keyless local model (Ollama, `LLM_MODE=local`) counts as reachable;
 3. otherwise empty: no model can answer.
 
-Only a non-empty result is cached, so a model configured after the first lookup is still picked up. `DecisionModelResolver.reset()` forgets the cached model and closes it when it is `AutoCloseable`; a consumer that already holds it, such as a built `LLM_CLASSIFIER` injection screen, keeps the closed instance until it is rebuilt.
+Only a found model is cached, so a model configured after the first lookup is still picked up. A selected registration is cached until `DecisionModelResolver.reset()`, which closes it when it is `AutoCloseable`. The fallback is cached the same way, unless a registration was unavailable when it was chosen: then it is provisional, and one caller rescans every 30 s (`FALLBACK_RECHECK_INTERVAL`) until that registration answers. A consumer that already holds a model, such as a built `LLM_CLASSIFIER` injection screen, keeps it — even after `reset()` closed it — until it is rebuilt.
 
 The fallback `RuntimeDecisionModel` is **one instance shared** by every consumer that resolves through here — the injection, scope and moderation tiers and an intent routing without a model of its own — so its concurrency bound is shared too. It allows 8 questions in flight unless the JVM system property `-Dorg.atmosphere.ai.decision.max-concurrency=<n>` sets another positive integer. The property is read when the fallback is first resolved; it is not an `application.properties` key. A registered `DecisionModel` sizes itself.
 
@@ -89,6 +89,8 @@ These probabilities are the model's own token probabilities over the allowed val
 ## External decision models
 
 A `DecisionModel` registered through `META-INF/services` is selected ahead of the `RuntimeDecisionModel` fallback while it reports `isAvailable()`. The [TypeSafe adapter](/docs/integrations/typesafe/) (`atmosphere-ai-decision-typesafe`, not in a release yet) is one: a model over the TypeSafe System One API whose answers carry the provider's distribution and the confidence source `PROVIDER_DISTRIBUTION`. Its page covers how the resolver treats a registration that is not answering yet.
+
+The [Spring AI adapter](/docs/integrations/spring-ai/#decision-models) (`atmosphere-spring-ai`, not in a release yet) is another: it registers the application's Spring AI 2.1 `DecisionModel` bean at priority 200, ahead of a `META-INF/services` registration such as TypeSafe's.
 
 ## Consumers
 
