@@ -109,6 +109,17 @@ atmosphere:
 
 Environment variables `LLM_MODE`, `LLM_MODEL`, `LLM_BASE_URL`, and `LLM_API_KEY` override these properties when the starter runs outside Spring configuration. See the [AI reference](../reference/ai/) for the full `AgentRuntime` SPI.
 
+### Parked runs
+
+With durable runs on over the bundled SQLite journal
+(`atmosphere.durable-runs.enabled=true`, `atmosphere-checkpoint` on the
+classpath), the starter (Spring Boot 4 and the Spring Boot 3 starter alike)
+also starts durable timers beside the journal and installs the application's
+park timers, so a `HumanDesk` question that outlives its turn parks the run
+instead of holding a thread. `atmosphere.ai.human.max-parked-runs` bounds the
+parked runs (256 when unset; `0` turns parking off for new questions). See
+[Human Input (HumanDesk)](/docs/reference/human-input/#parked-runs).
+
 ## gRPC Transport
 
 The starter can launch a gRPC server alongside the servlet container when `atmosphere-grpc` is on the classpath:

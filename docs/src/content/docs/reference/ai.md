@@ -725,6 +725,21 @@ When running on Google ADK, Atmosphere also calls `toolContext.requestConfirmati
 
 All twelve runtimes with `TOOL_CALLING` also declare `AiCapability.TOOL_APPROVAL` — AgentScope bridges through `AgentScopeToolBridge` and Spring AI Alibaba through `SpringAiAlibabaToolBridge`, both routing every invocation through `ToolExecutionHelper.executeWithApproval`. See the [per-runtime capability matrix](/docs/tutorial/11-ai-adapters/#per-runtime-capability-matrix).
 
+## Human Input
+
+Beyond tool approvals, a `@Prompt` body on `@AiEndpoint`, `@Agent` or
+`@Coordinator` can ask a person a typed question through `HumanDesk`
+(`desk.ask(HumanQuestion.of("refund", "How much should we refund?", Refund.class))`
+returns a sealed `HumanAnswer`: `Given`, `Declined`, `Expired` or `Withdrawn`),
+and `humanInput = true` on the annotation offers the model the built-in
+`ask_human` tool. The question travels as a `human-input-required` frame and is
+answered on the approval channel (`/__approval/hin_…/respond` or `.../deny`);
+atmosphere.js reports it through `onHumanInput` and answers with
+`handle.answer(...)` / `handle.decline(...)`, and the Console shows a question
+card. With durable runs on, a question that outlives its turn **parks** the run
+— no thread waits — and the answer or the deadline wakes it. See
+[Human Input (HumanDesk)](/docs/reference/human-input/).
+
 ## Context Compaction SPI
 
 The `AiCompactionStrategy` SPI controls how conversation history is compacted when it exceeds the configured limit. Unlike `MemoryStrategy` (which selects messages for the next request -- read path), compaction permanently reduces stored history (write path).

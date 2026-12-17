@@ -125,6 +125,7 @@ export default defineConfig({
             { label: 'AgentLifecycleListener', slug: 'reference/lifecycle-listener' },
             { label: 'ExecutionHandle', slug: 'reference/execution-handle' },
             { label: 'ToolApprovalPolicy', slug: 'reference/tool-approval-policy' },
+            { label: 'Human Input (HumanDesk)', slug: 'reference/human-input' },
             { label: 'AI Testing', slug: 'reference/testing' },
             { label: 'Core Runtime', slug: 'reference/core' },
             { label: 'Rooms & Presence', slug: 'reference/rooms' },

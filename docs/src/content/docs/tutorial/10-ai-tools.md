@@ -465,6 +465,18 @@ The built-in Atmosphere Console at `/atmosphere/console/` renders approval promp
 
 See [AI / LLM Reference](/docs/reference/ai/) for the full SPI details.
 
+### Asking a person an open question
+
+An approval is a yes/no about a tool call the model already chose. To ask a
+person something open and get a **typed** answer back, a `@Prompt` body takes a
+`HumanDesk` and calls `desk.ask(HumanQuestion.of(key, prompt, AnswerType.class))`,
+or `humanInput = true` on `@AiEndpoint`, `@Agent` or `@Coordinator` offers the
+model the built-in `ask_human` tool. The client receives a
+`human-input-required` frame and answers on the same `/__approval/` channel
+(`/__approval/hin_…/respond <answer>` or `.../deny [reason]`). In a durable
+run, a question that outlives its turn parks the run until the answer or the
+deadline wakes it. See [Human Input (HumanDesk)](/docs/reference/human-input/).
+
 ## Conversation Memory with Tools
 
 When tools are combined with `conversationMemory = true`, the conversation history includes tool calls and results. This lets the model:

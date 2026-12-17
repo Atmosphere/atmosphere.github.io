@@ -596,6 +596,54 @@ Use `subscribeStreaming` for framework-agnostic streaming, `useStreaming` /
 `createStreamingStore` for raw text accumulation, or `useChat` /
 `createChatStore` for message/input state.
 
+### Questions the server asks a person
+
+When a `@Prompt` body asks through `HumanDesk`, or the model calls the built-in
+`ask_human` tool, the server sends a `human-input-required` frame and the turn
+waits for a person. `subscribeStreaming` reports it through `onHumanInput`
+(`onAiEvent` still fires) and the handle answers it:
+
+```typescript
+const handle = await subscribeStreaming(atmosphere, { url: '/ai/publisher', transport: 'websocket' }, {
+  onStreamingText: (text) => process.stdout.write(text),
+  onHumanInput: ({ requestId, prompt, jsonSchema, context, expiresIn }) => {
+    showCard(prompt, jsonSchema, context, expiresIn, {
+      onAnswer: (value) => handle.answer(requestId, value),   // sent as JSON
+      onDecline: (why) => handle.decline(requestId, why),
+    });
+  },
+  onHumanInputError: ({ requestId, code, message, retry, ended }) => {
+    // BUSY (retry): nothing was recorded, send the same answer again.
+    // ALREADY_ANSWERED (ended): the question ended elsewhere, drop its card.
+    // REFUSED | MALFORMED | TOO_LARGE: the question still waits for another answer.
+  },
+  onRunParked: ({ requestId, expiresAt }) => {
+    // The durable run parked on the question: stop the "generating" state, keep the card.
+  },
+});
+```
+
+- `answer` sends `/__approval/<requestId>/respond <JSON>` and `decline` sends
+  `/__approval/<requestId>/deny [reason]`. Neither starts a new turn; both throw,
+  and send nothing, for a request id that is not `hin_` followed by letters or
+  digits.
+- A refused answer never ends the turn or fires `onError`; it reaches
+  `onHumanInputError`.
+- A durable run whose question outlives its turn **parks**: the server sends
+  the question, then an `ai.run.parked` metadata frame
+  (`{"requestId":"hin_…","expiresAt":"<ISO-8601>"}`), and the stream stops with
+  no terminal frame. `onRunParked` reports it and `handle.parked` holds it. Once
+  the question is answered the run wakes and its frames reach the same handlers,
+  ending with its terminal frame; a subscription that reattaches with the run id
+  gets the question back and follows the wake the same way.
+- The React, Vue, Svelte and React Native streaming hooks do not expose
+  `onHumanInput`, `onRunParked`, `answer` or `decline`, and their `isStreaming`
+  stays `true` while a run is parked: use `subscribeStreaming` for a surface
+  that answers questions.
+
+atmosphere.js 5.0.54 and earlier do not have these handlers. See
+[Human Input (HumanDesk)](/docs/reference/human-input/) for the server side.
+
 ## Request Options
 
 | Option | Type | Default | Description |

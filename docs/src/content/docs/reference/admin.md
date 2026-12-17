@@ -225,6 +225,24 @@ Write tools (`atmosphere_broadcast`, `atmosphere_disconnect_resource`, etc.) are
 atmosphere.admin.mcp-write-tools=true
 ```
 
+### Parked-run tools
+
+With `atmosphere-ai` on the classpath, three more tools are registered with the
+write tools, over the durable runs of the application the admin serves that are
+parked on a human's question (see [Human Input](/docs/reference/human-input/#parked-runs)).
+Each is gated by the `ControlAuthorizer` and audit-logged, a denied call included:
+
+| Tool | Authorizer action | What it does |
+|------|-------------------|--------------|
+| `atmosphere_list_parked_runs` | `list_parked_runs` (target `*`) | The runs this node holds parked, with their state, endpoint, question request id and deadline, and whether parking is on |
+| `atmosphere_run_output` | `run_output` (target the run id) | A run's frames from its replay buffer, whole events up to 64 KiB (`truncated` when more were left out), and the question it is parked on |
+| `atmosphere_cancel_parked_run` | `cancel_parked_run` (target the run id) | Ends a parked run as cancelled: its question and the run are recorded failed and its client receives a `cancelled` frame. Returns `CANCELLED`, `NOT_PARKED` or `BUSY` (being answered, woken or driven, or its journal refused: nothing changed) |
+
+`atmosphere_cancel_parked_run` also ends a run its journal records parked that
+no node here holds (one whose node restarted, say). On a journal shared by
+several nodes, cancelling a run another node holds records it ended in the
+journal but does not end that node's parked question or replay buffer.
+
 ## Security
 
 The `ControlAuthorizer` SPI gates write operations. The core admin default is fail-closed (`DENY_ALL`), and Spring Boot / Quarkus auto-configuration use `REQUIRE_PRINCIPAL` as the default baseline when no custom authorizer is supplied. In production, bind a concrete authorizer for role- or scope-aware checks:
