@@ -75,7 +75,8 @@ The coordinator module transitively pulls in `atmosphere-agent` and `atmosphere-
 | `description` | `String` | `""` | Human-readable description for Agent Card metadata. |
 | `version` | `String` | `"1.0.0"` | Coordinator version for Agent Card metadata. |
 | `harness` | `Harness[]` | `{Harness.ALL}` | The [harness](/docs/agents/harness/) features attached to this coordinator. Like the `@Agent` it subsumes, a coordinator is batteries-included by default — a declared fleet almost always wants the `delegate_task` tool and the governed dispatch edge. Opt down with `harness = {}` (bare loop) or narrow to specific features (`harness = {Harness.DELEGATION}`). The app-wide kill switch and `exclude-paths` beat this attribute. |
-| `responseAs` | `Class<?>` | `Void.class` | Target Java type for structured output from the coordinator's LLM synthesis. When set, the framework wraps the session with `StructuredOutputCapturingSession`, parses the LLM JSON response into the type, and emits `EntityStart` / `StructuredField` / `EntityComplete` events. Mirrors `@AiEndpoint#responseAs()`. |
+| `responseAs` | `Class<?>` | `Void.class` | Target Java type for structured output from the coordinator's LLM synthesis. When set, the framework wraps the session with `StructuredOutputCapturingSession`, parses the LLM JSON response into the type, and emits `EntityStart` / `StructuredField` / `EntityComplete` events. Mirrors `@AiEndpoint#responseAs()`. The WebSocket path and [in-process calls](/docs/reference/ai/#in-process-calls-agentdirectory) answer with it; A2A and AG-UI do only when `responseAsOn` lists them. |
+| `responseAsOn` | `ProtocolSurface[]` | `{}` | The protocol surfaces that also answer with `responseAs`: `ProtocolSurface.A2A` and `ProtocolSurface.AG_UI`, with the same wire shapes as [`@Agent`'s](/docs/agents/agent/#typed-answers-on-the-protocol-surfaces). A coordinator serves no OpenAI-compatible surface, so listing `OPENAI` fails its registration, as does listing a surface without a `responseAs`. |
 | `journalFormat` | `Class<? extends JournalFormat>` | `JournalFormat.class` (disabled) | Auto-emit a coordination journal as a tool card after `@Prompt` completes. Use `JournalFormat.Markdown.class` or a custom implementation; the framework emits a `ToolStart` / `ToolResult` event pair. |
 | `humanInput` | `boolean` | `false` | Offer the model the built-in `ask_human` tool, so it can ask a person a question; see [Human Input](/docs/reference/human-input/). |
 
@@ -554,6 +555,10 @@ The `LongTermMemory` SPI stores text facts per user and returns them in recency 
 - `RedisLongTermMemory` (`atmosphere-durable-sessions-redis`) — Lettuce-backed Redis LIST per user, can share a connection with `RedisSessionStore` / `RedisConversationPersistence`.
 
 For relevance-ranked recall over past conversation content rather than recency-ordered facts, compose `LongTermMemoryInterceptor` with `SemanticRecallInterceptor` plus a user-supplied `ContextProvider` (vector store, hybrid retriever, etc.). The `onDisconnect` lifecycle hook ensures facts are extracted before conversation history is cleared.
+
+## Calling a Coordinator from Java
+
+A `@Coordinator` is registered in its application's `AgentDirectory` under its name, its fleet bound to each turn as on the web path, so Java code calls it in-process like an `@Agent`: `agents.agent("ceo").turn(text).call()`. See [In-process calls](/docs/reference/ai/#in-process-calls-agentdirectory).
 
 ## Durable Hibernating Workflows
 

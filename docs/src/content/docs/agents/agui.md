@@ -60,6 +60,10 @@ When `@Prompt` calls `session.stream(message)`, the real `AiPipeline` runs (LLM 
 
 `RUN_STARTED` and `RUN_FINISHED` bracket the whole run (emitted by `AgUiHandler`, not the mapper). The overall sequence for a tool-calling turn is therefore `RUN_STARTED` → `TEXT_MESSAGE_*` → `TOOL_CALL_*` → `RUN_FINISHED`.
 
+### Typed answers
+
+An `@Agent` or `@Coordinator` that declares `responseAs` and lists `ProtocolSurface.AG_UI` in `responseAsOn` asks the model for the type's JSON on its AG-UI turns: each parsed field reaches the client as a `STATE_DELTA` patch under `/entity/fields/`, then the parsed object as a `STATE_SNAPSHOT`. Not listed, the AG-UI client receives text. See [Typed answers on the protocol surfaces](/docs/agents/agent/#typed-answers-on-the-protocol-surfaces). On `main`, not in 4.0.80.
+
 ### No-key demo fallback
 
 If no LLM key is configured, an agent can fall back to a deterministic producer that streams the same AG-UI lifecycle frames (`RUN_STARTED` … `TEXT_MESSAGE_CONTENT` … `RUN_FINISHED`) over the same `StreamingSession`, so the frontend behaves identically — only the *content* and *tool dispatch* differ. The keyed path drives the real pipeline; the demo path does not call the model, so no tool dispatch happens there. The [`spring-boot-agui-chat`](https://github.com/Atmosphere/atmosphere/tree/main/samples/spring-boot-agui-chat) sample wires exactly this contract: `@Prompt` checks `AiConfig.get()` and routes to `session.stream(message)` when a key is present, otherwise to the demo producer.

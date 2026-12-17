@@ -106,6 +106,10 @@ A2A uses JSON-RPC 2.0 over HTTP. Atmosphere handles serialization, error mapping
 | `tasks/get` | Check the status of a previously submitted task |
 | `tasks/cancel` | Cancel a running task |
 
+## Typed Answers
+
+An `@Agent` or `@Coordinator` that declares `responseAs` answers A2A with text unless `responseAsOn` lists `ProtocolSurface.A2A`. Listed, the task's text is the model's JSON and the parsed object is added to the task as an artifact named after the type, with one data part; `SendStreamingMessage` streams the JSON as text chunks, then sends that artifact whole before the final status, and `SubscribeToTask` replays it. See [Typed answers on the protocol surfaces](/docs/agents/agent/#typed-answers-on-the-protocol-surfaces). On `main`, not in 4.0.80.
+
 ## Headless Agents
 
 A2A is designed for agent-to-agent communication. Agents that only serve other agents should use `headless = true`:

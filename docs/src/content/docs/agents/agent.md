@@ -54,7 +54,8 @@ public class MyAgent {
 | `version` | `String` | `"1.0.0"` | Agent version for Agent Card metadata and protocol responses. |
 | `headless` | `boolean` | `false` | When `true`, no WebSocket UI handler is registered — agent operates as a headless A2A/MCP service only. |
 | `harness` | `Harness[]` | `{Harness.ALL}` | The [harness](/docs/agents/harness/) features attached to this agent — batteries-included by default: `ALL` expands to `{MEMORY, CACHE, DELEGATION, PLANNING, FILESYSTEM}`. Narrow the set (e.g. `harness = {Harness.MEMORY}`) or declare `harness = {}` to opt the agent down to a bare loop. The app-wide kill switch and `exclude-paths` beat this attribute. Does not apply to [headless](#full-stack-vs-headless-mode) agents — no prompt loop, nothing to complete. |
-| `responseAs` | `Class<?>` | `Void.class` | Target Java type for structured output from this agent. Mirrors `@AiEndpoint#responseAs()`. |
+| `responseAs` | `Class<?>` | `Void.class` | Target Java type for structured output from this agent. Mirrors `@AiEndpoint#responseAs()`. The WebSocket path and [in-process calls](/docs/reference/ai/#in-process-calls-agentdirectory) answer with it; the protocol surfaces do only when `responseAsOn` lists them. |
+| `responseAsOn` | `ProtocolSurface[]` (`org.atmosphere.agent.annotation`) | `{}` | The protocol surfaces that also answer with `responseAs`: `A2A`, `AG_UI`, `OPENAI`. Empty by default, so those clients keep receiving text. See [Typed answers on the protocol surfaces](#typed-answers-on-the-protocol-surfaces). |
 | `humanInput` | `boolean` | `false` | Offer the model the built-in `ask_human` tool, so it can ask a person a question; see [Human Input](/docs/reference/human-input/). |
 
 ## What `@Agent` Wires
@@ -67,6 +68,36 @@ public class MyAgent {
 | **Skill file** | Loaded from the `skillFile` path, or auto-discovered at `META-INF/skills/` by convention |
 | **Harness** | The full deep-agent [harness](/docs/agents/harness/) is on by default (`harness()` defaults to `{Harness.ALL}`) — conversation memory, long-term memory, a conservative prompt-cache default, the `write_todos` plan tool, and a bounded conversation-scoped file workspace |
 | **Protocol exposure** | MCP, A2A, and AG-UI protocols are auto-registered based on classpath dependencies |
+
+## Typed answers on the protocol surfaces
+
+An agent that declares `responseAs` answers with that type on its WebSocket path and on [in-process calls](/docs/reference/ai/#in-process-calls-agentdirectory). Its A2A, AG-UI and OpenAI-compatible surfaces keep answering with text, so their clients do not start receiving JSON they never asked for. List the surfaces that should answer with the type in `responseAsOn`:
+
+```java
+@Agent(name = "cities", responseAs = CityInfo.class,
+       responseAsOn = {ProtocolSurface.A2A, ProtocolSurface.AG_UI, ProtocolSurface.OPENAI})
+```
+
+| Surface | What a listed surface's client receives |
+|---------|------------------------------------------|
+| `A2A` | The task's text is the model's JSON; the parsed object is added as an artifact named after the type, with one data part (a top-level field whose value is null is left out). `SendStreamingMessage` streams the JSON as text chunks, then sends that artifact whole before the final status; `SubscribeToTask` replays it |
+| `AG_UI` | Each parsed field as a `STATE_DELTA` patch under `/entity/fields/`, then the parsed object in a `STATE_SNAPSHOT` |
+| `OPENAI` | The completion's content is the model's JSON |
+
+Each listed surface asks the model for the type's JSON on every turn. Listing a surface without a `responseAs` fails the agent's registration. A headless agent has no `@Prompt` turn, so `responseAsOn` has no effect there (logged as a warning). [`@Coordinator`](/docs/agents/coordinator/) takes the same attribute for its A2A and AG-UI surfaces; it serves no OpenAI-compatible surface, so `OPENAI` is refused there.
+
+`responseAsOn` is on `main` (4.0.81-SNAPSHOT), not in 4.0.80.
+
+## Calling an agent from Java
+
+Every `@Agent` is registered in its application's `AgentDirectory`, so Java code in the same JVM sends it a turn by name — through the agent's own pipeline (admission, guardrails, memory, lineage, structured output) and its own `@Prompt` method — and gets a typed answer back:
+
+```java
+Ticket ticket = agents.agent("support").turn(text).as(Ticket.class)
+        .principal(user).call().entityOrThrow();
+```
+
+Spring Boot exposes the directory as a bean, Quarkus as an `@Inject`able CDI bean, and a `@Prompt` or `@AiTool` method may declare it as a parameter. On `main` (4.0.81-SNAPSHOT), not in 4.0.80. See [In-process calls](/docs/reference/ai/#in-process-calls-agentdirectory).
 
 ## Full-Stack vs Headless Mode
 
@@ -215,3 +246,4 @@ For multi-agent orchestration, use [`@Coordinator`](/docs/agents/coordinator/) i
 - [A2A Protocol](/docs/agents/a2a/) — agent-to-agent communication
 - [AG-UI Protocol](/docs/agents/agui/) — structured agent events for frontends
 - [@AiTool](/docs/tutorial/10-ai-tools/) — framework-agnostic tool calling
+- [In-process calls](/docs/reference/ai/#in-process-calls-agentdirectory) — call an agent from Java through `AgentDirectory`

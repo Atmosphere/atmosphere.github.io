@@ -81,6 +81,10 @@ All properties are under the `quarkus.atmosphere.*` prefix:
 
 > **Note:** `load-on-startup` must be > 0. Quarkus skips servlet initialization when this value is <= 0, unlike the standard Servlet spec where >= 0 means "load on startup." See `modules/quarkus-extension/runtime/src/main/java/org/atmosphere/quarkus/runtime/AtmosphereConfig.java` for the full config schema.
 
+### `AgentDirectory`
+
+On both lines, servlet or Vert.x container, `@Inject AgentDirectory` gives the application's directory of agents callable from Java in-process. Its producer waits for the framework to start, as a WebSocket endpoint does, so a bean created before Atmosphere starts should inject `Instance<AgentDirectory>` and resolve it later. On `main`, not in 4.0.80. See [In-process calls](/docs/reference/ai/#in-process-calls-agentdirectory).
+
 ### Parked runs
 
 With durable runs on over the bundled SQLite journal (`quarkus.atmosphere.durable-runs.enabled=true`, `atmosphere-checkpoint` on the classpath), both Quarkus lines also start durable timers beside the journal and install the application's park timers, so a `HumanDesk` question that outlives its turn parks the run instead of holding a thread. `quarkus.atmosphere.ai.human.max-parked-runs` (read at run time) bounds the parked runs: 256 when unset, `0` turns parking off for new questions. See [Human Input (HumanDesk)](/docs/reference/human-input/#parked-runs).

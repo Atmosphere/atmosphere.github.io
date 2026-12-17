@@ -92,6 +92,7 @@ All properties are under the `atmosphere.*` prefix:
 - `RoomManager` -- the room API for presence and message history
 - `AtmosphereHealthIndicator` -- Actuator health check (when `spring-boot-health` is on the classpath)
 - `AtmosphereAiAutoConfiguration` -- scans for `@AiEndpoint` / `@Agent` beans and wires the resolved `AgentRuntime` across all twelve adapters (built-in, Spring AI, LangChain4j, ADK, Embabel, Koog, Semantic Kernel, AgentScope, Spring AI Alibaba, Anthropic, Cohere, CrewAI)
+- `AgentDirectory` -- the application's directory of `@Agent`, `@Coordinator` and `@AiEndpoint` turns callable from Java in-process (bean `atmosphereAgentDirectory`, Spring Boot 4 and 3 starters; on `main`, not in 4.0.80); see [In-process calls](/docs/reference/ai/#in-process-calls-agentdirectory)
 - `AtmosphereAdminAutoConfiguration` / `AtmosphereActuatorAutoConfiguration` / `AtmosphereAuthAutoConfiguration` -- admin console, actuator metrics, and basic auth (opt-in via `atmosphere.admin.*`, `atmosphere.actuator.*`, `atmosphere.auth.*`)
 
 ## AI Auto-Configuration

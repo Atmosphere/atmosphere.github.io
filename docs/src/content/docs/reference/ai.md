@@ -596,6 +596,54 @@ embabelAdapter.stream(AgentRequest("assistant") { channel ->
 }, session)
 ```
 
+## In-Process Calls (`AgentDirectory`)
+
+Java code in the same JVM can send a turn to an agent through the agent's own `AiPipeline`, so the turn is admitted (guardrails, scope, governance policies, intent routing) and dispatched (memory, lineage, metrics, cost, budget, structured output, confidence) like one arriving over A2A, AG-UI or the OpenAI-compatible endpoint, and get a **typed** answer back. The API is in `org.atmosphere.ai.invoke`.
+
+Every `@Agent` is registered in its application's `AgentDirectory` once its pipeline is built. A turn runs the agent's own `@Prompt` method, with the injectables its WebSocket path gets (`AgentState`, `AgentIdentity`, `AgentWorkspace`, …), after the agent's scope admits the message:
+
+```java
+@Service
+class Escalations {
+    private final AgentDirectory agents;   // injected
+
+    Escalations(AgentDirectory agents) {
+        this.agents = agents;
+    }
+
+    Ticket triage(String text, String user) {
+        return agents.agent("support").turn(text).as(Ticket.class)
+                .principal(user)                   // lineage subject, asserted by your code
+                .conversation("ticket-" + user)    // memory and lineage key; a fresh one when omitted
+                .timeout(Duration.ofSeconds(20))   // 120 s when omitted
+                .call().entityOrThrow();
+    }
+}
+```
+
+- **Who is in the directory.** Each `@Agent` under its name; each `@Coordinator` under its name, its `AgentFleet` bound to the turn as on the web path; each `@AiEndpoint` under its path (`agents.agent("/atmosphere/ai-chat")`). An endpoint's `AiInterceptor`s need an `AtmosphereResource` and do not run in-process: `InProcessAgent.skippedLayers()` names them and registration logs a WARN. `find(name)` returns an `Optional`, `names()` lists what is registered.
+- **Where to get it.** One directory per `AtmosphereFramework` (`AgentDirectory.of(config)`), emptied by the framework's shutdown. The Spring Boot 4 and 3 starters expose it as a bean; on Quarkus (both lines, servlet or Vert.x container) `@Inject AgentDirectory` gives it — its producer waits for the framework to start, so a bean created before Atmosphere starts should inject `Instance<AgentDirectory>` and resolve it later. A `@Prompt` or `@AiTool` method may declare it as a parameter.
+- **Over any pipeline.** `InProcessAgent.over("support", pipeline)` wraps an `AiPipeline` you built yourself.
+
+A turn is read three ways that share one dispatch and one classification of how it ended (`TurnStatus`: `COMPLETED`, `UNPARSED`, `DENIED`, `CANCELLED`, `TIMED_OUT`, `FAILED`):
+
+| Mode | Call | Returns |
+|---|---|---|
+| wait | `turn(m).call()` | `TurnOutcome<T>`: status, entity, text, usage, duration, failure |
+| future | `turn(m).submit()` | `CompletableFuture<TurnOutcome<T>>`; `cancel(true)` cancels the turn |
+| pull | `turn(m).open()` | `AiEventCursor<T>`: `next()`, `poll(wait)`, `stream()`, `approve`/`deny`, `outcome()` |
+
+`ask(message)` and `ask(message, Type)` are shorthands for a waited turn.
+
+- **Typed answers.** `as(Type)` asks for a structured answer; an answer that does not parse ends `UNPARSED` with a `StructuredOutputException`, never an empty entity. An agent that declares its own `responseAs` refuses an incompatible type when the turn is built.
+- **The cursor never blocks the runtime.** Its queue holds `AiEventCursor.DEFAULT_CAPACITY` (1024) events and `DEFAULT_MAX_CHARS` (262,144) characters of text. When the reader falls behind, text deltas merge into larger ones; another event that does not fit fails the turn with an `Error` coded `cursor_overflow` and cancels it. The terminal event always arrives, last.
+- **Cancellation** (`close()`, `handle().cancel()`, a cancelled future, the turn's timeout) cancels the runtime's handle, which ends in the runtime's native cancel.
+- **Approvals.** A `@RequiresApproval` tool shows up as `AiEvent.ApprovalRequired`; `cursor.approve(id)` / `deny(id)` answer it.
+- **Who and what.** `principal(...)` reaches `AiRequest.userId()`, so lineage rows name a subject; the pipeline records it as given and does **not** authenticate it. `metadata(key, value)` refuses the keys in `TurnSpec.RESERVED_METADATA_KEYS`, which the pipeline sets itself.
+- **Not the WebSocket path.** Interceptors that need an `AtmosphereResource` do not run, a [durable run](/docs/reference/durable-runs/) records no model turn, and a `HumanDesk` question asked on an in-process turn never parks.
+
+Not in a release yet: `AgentDirectory` and the `org.atmosphere.ai.invoke` API are on `main` (4.0.81-SNAPSHOT), not in 4.0.80.
+
 ## Browser -- React
 
 ```tsx
