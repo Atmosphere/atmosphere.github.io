@@ -70,6 +70,50 @@ extensions register every provider of them on the application's classpath.
 Native CI proves the `AgentRuntime` lookup on Quarkus 3; the Quarkus 4 line is
 not built natively in CI. See [Quarkus — ServiceLoader providers](/docs/integrations/quarkus/#serviceloader-providers).
 
+**Call agents from Java.** Every `@Agent`, `@Coordinator` and `@AiEndpoint`
+is registered in its application's `AgentDirectory`, so Java code in the same
+JVM sends it a turn by name through the agent's own pipeline and `@Prompt`
+method and gets a typed answer: `agents.agent("support").turn(text).as(Ticket.class).call()`.
+A turn is waited on (`call()`), a future (`submit()`) or a pull cursor
+(`open()`, `AiEventCursor`). The Spring Boot starters expose the directory as a
+bean, both Quarkus lines as an `@Inject`able CDI bean. See
+[In-process calls](/docs/reference/ai/#in-process-calls-agentdirectory).
+
+**Typed answers on the protocol surfaces.** `responseAsOn` on `@Agent` lists
+the surfaces — `A2A`, `AG_UI`, `OPENAI` — that also answer with the agent's
+`responseAs` type (an A2A artifact with a data part, AG-UI state deltas and a
+snapshot, the completion's JSON); unlisted surfaces keep answering with text.
+`@Coordinator` takes it for A2A and AG-UI. See
+[Typed answers on the protocol surfaces](/docs/agents/agent/#typed-answers-on-the-protocol-surfaces).
+
+**Durable runs replay model turns and re-invoke `@Prompt`.** With durable runs
+on, a run records its `@Prompt` input, every model turn on every runtime, its
+memory writes and a coordinator's agent calls. A reconnect to a run that is no
+longer live invokes the `@Prompt` body again: committed model turns and agent
+calls replay from the journal without calling the model or the agent, and only
+the rest runs live. The SQLite journal can encrypt its payloads
+(`durable-runs.encryption-key`), and the application logs at startup which
+steps each endpoint can record. Nodes on 4.0.77 or earlier cannot read the new
+step kinds. See [Durable Agent Runs](/docs/reference/durable-runs/).
+
+**Spring AI 2.1 decision models.** With `atmosphere-spring-ai`, the
+application's Spring AI 2.1 `DecisionModel` bean is registered with
+`DecisionModelResolver` for that application, so the `LLM_CLASSIFIER` safety
+tiers and intent routing ask it. Spring AI's OpenAI starter creates such a bean
+by default; `spring.ai.model.decision=none` keeps the fallback. See
+[Spring AI — Decision models](/docs/integrations/spring-ai/#decision-models).
+
+**Approve on any node.** `atmosphere.ai.approval.cluster-relay=true` (off by
+default) relays a tool-approval answer that lands on a node not holding the
+approval to the node that does, over the cluster broadcaster. See
+[Approve on any node](/docs/reference/ai/#approve-on-any-node-cluster-relay).
+
+**A server write no longer keeps a WebSocket alive.** With `MAX_INACTIVE`, a
+WebSocket now counts as active only when the client sends something, so a
+half-open socket in a busy room is closed; pair the bound with a client
+heartbeat (`CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS`), as the samples do. See
+[WebSocket — WiFi and network outages](/docs/tutorial/07-websocket/#wifi-and-network-outages).
+
 ## 4.0.72-SNAPSHOT — Act on what the model is sure of: confidence routing, decision models, intent routing
 
 Not in a release yet: everything in this section was added after 4.0.71.

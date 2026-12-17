@@ -9,7 +9,7 @@ A tool approval (`@RequiresApproval`, see [AI / LLM](/docs/reference/ai/#approva
 asks a yes/no question about a tool call the model already chose. Human input
 asks a person an open question and hands the answer back **typed**: a
 `@Prompt` body asks through `HumanDesk`, or the model asks through the
-built-in `ask_human` tool. In a durable run, a question that outlives its turn
+built-in `ask_human` tool. In a [durable run](/docs/reference/durable-runs/), a question that outlives its turn
 **parks** the run: no thread waits, and the answer (or the deadline) wakes it.
 
 Everything on this page ships in `atmosphere-ai` (package
@@ -311,5 +311,6 @@ the cancel tool. See [Admin Control Plane](/docs/reference/admin/#mcp-tools--ai-
 - [AI / LLM reference](/docs/reference/ai/) — approval gates and the streaming wire protocol
 - [@AiTool & Human-in-the-Loop](/docs/tutorial/10-ai-tools/) — `@RequiresApproval` tool approvals
 - [@Coordinator](/docs/agents/coordinator/) — human gates in verified plans
+- [Durable Agent Runs](/docs/reference/durable-runs/) — the effect journal parked runs live in
 - [atmosphere.js](/docs/clients/javascript/) — the streaming client
 - [`atmosphere-ai` README — Typed human input](https://github.com/Atmosphere/atmosphere/blob/main/modules/ai/README.md#typed-human-input-humandesk)

@@ -337,7 +337,7 @@ atmosphere:
 
 ## Durable Runs Implication
 
-An explicitly enabled harness also implies the durable-run journal spine:
+An explicitly enabled harness also implies the durable-run journal spine (see [Durable Agent Runs](/docs/reference/durable-runs/) for what it records and replays):
 
 - **Spring Boot** — `atmosphere.ai.harness.enabled=true` implies `atmosphere.durable-runs.enabled` when that property is unset. An explicit `atmosphere.durable-runs.enabled=false` always wins; the unset harness default and the kill switch imply nothing.
 - **Quarkus** — same implication, with `quarkus.atmosphere.ai.harness.durable-runs=false` as the explicit opt-out (default `true`). It never blocks an explicit `quarkus.atmosphere.durable-runs.enabled=true`.
