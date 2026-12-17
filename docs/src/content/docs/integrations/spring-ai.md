@@ -17,6 +17,8 @@ description: "AgentRuntime backed by Spring AI ChatClient"
 </dependency>
 ```
 
+The adapter is built and tested against Spring AI 2.1.0 on `main` (4.0.81-SNAPSHOT); 4.0.80 used Spring AI 2.0.0.
+
 ## How It Works
 
 Drop the dependency alongside `atmosphere-ai` and the framework auto-detects it via `ServiceLoader`:
@@ -98,7 +100,7 @@ Not in a release yet: the adapter is on `main` (4.0.81-SNAPSHOT), which compiles
 
 ## Native structured output
 
-When an `@AiEndpoint` declares `responseAs = SomeRecord.class`, this runtime enforces the schema at the **provider** level on the OpenAI-backed path via `OpenAiChatOptions.outputSchema(…)` (Spring AI 2.0, which maps it to a strict `json_schema` response format) — the model cannot emit non-conforming JSON. Non-OpenAI chat models ignore the OpenAI-specific option and fall through to the prompt-injection path. This is the `NATIVE_STRUCTURED_OUTPUT` capability; activation is governed by `NativeStructuredOutputMode` (AUTO default), which falls back gracefully if the provider rejects the schema.
+When an `@AiEndpoint` declares `responseAs = SomeRecord.class`, this runtime enforces the schema at the **provider** level on the OpenAI-backed path via `OpenAiChatOptions.outputSchema(…)` (Spring AI 2.0 and later, which map it to a strict `json_schema` response format) — the model cannot emit non-conforming JSON. Non-OpenAI chat models ignore the OpenAI-specific option and fall through to the prompt-injection path. This is the `NATIVE_STRUCTURED_OUTPUT` capability; activation is governed by `NativeStructuredOutputMode` (AUTO default), which falls back gracefully if the provider rejects the schema.
 
 ## See Also
 

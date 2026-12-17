@@ -90,7 +90,7 @@ These probabilities are the model's own token probabilities over the allowed val
 
 A `DecisionModel` registered through `META-INF/services` is selected ahead of the `RuntimeDecisionModel` fallback while it reports `isAvailable()`. The [TypeSafe adapter](/docs/integrations/typesafe/) (`atmosphere-ai-decision-typesafe`, not in a release yet) is one: a model over the TypeSafe System One API whose answers carry the provider's distribution and the confidence source `PROVIDER_DISTRIBUTION`. Its page covers how the resolver treats a registration that is not answering yet.
 
-The [Spring AI adapter](/docs/integrations/spring-ai/#decision-models) (`atmosphere-spring-ai`, not in a release yet) is another: it registers the application's Spring AI 2.1 `DecisionModel` bean at priority 200, ahead of a `META-INF/services` registration such as TypeSafe's.
+The [Spring AI adapter](/docs/integrations/spring-ai/#decision-models) (`atmosphere-spring-ai`, not in a release yet) is an external model of another kind: not a `META-INF/services` registration, it registers the application's Spring AI 2.1 `DecisionModel` bean through `DecisionModelResolver.register(environment, model)` at priority 200, so it is selected ahead of TypeSafe's (100).
 
 ## Consumers
 
