@@ -425,6 +425,8 @@ For non-WebSocket transports (long-polling, SSE), use the `IdleResourceIntercept
 
 This closes connections that have been idle for more than 30 seconds, triggering the `onDisconnect` callback with `isCancelled() == true`.
 
+The same `maxInactiveActivity` bound applies to WebSocket connections when the `IdleResourceInterceptor` is installed (`@ManagedService` installs it). There a WebSocket counts as active only while the client sends frames — a message or a heartbeat; a message the server broadcasts to it does not, so a half-open WebSocket is closed even when its room keeps broadcasting. Pair the bound with a client heartbeat well inside it (`org.atmosphere.interceptor.HeartbeatInterceptor.clientHeartbeatFrequencyInSeconds`, `ApplicationConfig.CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS`), which atmosphere.js sends on its own once the handshake asks for it. For SSE, long-polling and streaming, a broadcast write still counts as activity. The WebSocket rule is on `main` (4.0.81-SNAPSHOT), not in 4.0.80.
+
 ## When to Use @WebSocketHandlerService
 
 Use `@WebSocketHandlerService` when you need:

@@ -73,12 +73,17 @@ Additional `AtmosphereInterceptor` implementations appended to the default set. 
 Key-value configuration pairs passed to the `AtmosphereHandler` associated with this endpoint. Each entry is a `"key=value"` string. From the chat sample:
 
 ```java
+import static org.atmosphere.cpr.ApplicationConfig.CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS;
 import static org.atmosphere.cpr.ApplicationConfig.MAX_INACTIVE;
 
-@ManagedService(path = "/chat", atmosphereConfig = MAX_INACTIVE + "=120000")
+@ManagedService(path = "/chat", atmosphereConfig = {
+        MAX_INACTIVE + "=120000",
+        CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS + "=30"})
 ```
 
-This sets the maximum inactivity timeout to 120 seconds. Multiple config entries are passed as an array:
+`MAX_INACTIVE` sets the maximum inactivity timeout to 120 seconds. A connection the server hears nothing from for that long is closed as dead. On WebSocket only what the client sends counts — a message the server writes to it does not, so a half-open socket is closed even in a busy room — which is why the samples also set `CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS + "=30"`: the handshake asks each client for a heartbeat every 30 seconds (atmosphere.js sends it on its own), and a quiet but live tab is never closed. SSE, long-polling and streaming send their messages and heartbeats on separate requests, so for them a message written to the connection counts too. The WebSocket rule is on `main` (4.0.81-SNAPSHOT); in 4.0.80 and earlier a broadcast write refreshed a WebSocket's idle clock too.
+
+Multiple config entries are passed as an array, as above, or with any other key:
 
 ```java
 @ManagedService(path = "/chat", atmosphereConfig = {
