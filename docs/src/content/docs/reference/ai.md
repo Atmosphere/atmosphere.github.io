@@ -644,6 +644,10 @@ A turn is read three ways that share one dispatch and one classification of how 
 
 Not in a release yet: `AgentDirectory` and the `org.atmosphere.ai.invoke` API are on `main` (4.0.81-SNAPSHOT), not in 4.0.80.
 
+## Durable Agent Runs
+
+With `atmosphere.durable-runs.enabled=true`, an effect journal records what a run did — its `@Prompt` input, model turns, tool calls, a coordinator's agent calls and the answers a person gave — so a client reconnect or an admin re-drive resumes the run from the journal: the committed steps replay, only the rest runs live. See [Durable Agent Runs](/docs/reference/durable-runs/).
+
 ## Browser -- React
 
 ```tsx
@@ -1034,6 +1038,8 @@ The `RecordingSession` test double captures all events, text chunks, metadata, a
 - [Google ADK Adapter](../../integrations/adk/)
 - [Embabel Adapter](../../integrations/embabel/)
 - [Decision Models](/docs/reference/decision-models/) -- `DecisionModel` SPI, the LLM safety tiers, intent routing
+- [Durable Agent Runs](/docs/reference/durable-runs/) -- the effect journal, model-turn replay and `@Prompt` resume
+- [Human Input (HumanDesk)](/docs/reference/human-input/) -- typed questions and parked runs
 - [TypeSafe Adapter](/docs/integrations/typesafe/) -- an external `DecisionModel`
 - [MCP Server](/docs/reference/mcp/) -- AI-MCP bridge for tool-driven streaming
 - [Rooms & Presence](/docs/reference/rooms/) -- AI virtual members in rooms

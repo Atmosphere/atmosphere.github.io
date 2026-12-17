@@ -518,7 +518,7 @@ An `@Orchestration` method takes no parameter, may be static or not, and returns
 
 **The application's plan policy.** An application narrows which agents and skills a plan may call by publishing an `org.atmosphere.verifier.policy.Policy`: a delegate is allowed only when the policy allows `agent.skill` or `agent.*` **and** the agent is an `@AgentRef` of the fleet; its taint rules, automata, capabilities and numeric invariants apply as they are. The Spring Boot starters (3 and 4) bridge a `Policy` bean — the single (or primary) one, else the one named `orchestrationPolicy`; the Quarkus extensions (3 and 4) bridge a `Policy` CDI bean the same way (`@Named("orchestrationPolicy")` when there are several). A plain host publishes it under the framework property `CoordinatorProcessor.PLAN_POLICY_PROPERTY` (`org.atmosphere.verifier.policy`) before the coordinators register.
 
-**Durability.** In a durable run, each delegate and fan-out branch is a recorded agent-call step and each plan step is marked in the run's effect journal. When the run is taken over after a crash, or wakes after a gate [parked it](/docs/reference/human-input/#parked-runs), the `@Prompt` body runs again from its start: the plan's committed calls are replayed from the journal instead of being sent again, and only the rest runs live. A gate parks the run only on the desk bound on the `@Prompt` thread, so run the plan on the fleet the `@Prompt` method received.
+**Durability.** In a [durable run](/docs/reference/durable-runs/#a-coordinators-agent-calls), each delegate and fan-out branch is a recorded agent-call step and each plan step is marked in the run's effect journal. When the run is taken over after a crash, or wakes after a gate [parked it](/docs/reference/human-input/#parked-runs), the `@Prompt` body runs again from its start: the plan's committed calls are replayed from the journal instead of being sent again, and only the rest runs live. A gate parks the run only on the desk bound on the `@Prompt` thread, so run the plan on the fleet the `@Prompt` method received.
 
 **Limits.** At most 256 calls are dispatched per run of a plan, each fan-out branch counting as one. A fan-out branch is one delegate, not a sub-plan. A condition is a single comparison (no `&&`, `||`, `!`). Tool calls (`ToolCallNode`) are refused on a fleet: `WorkflowExecutor` runs those.
 
@@ -555,6 +555,10 @@ The `LongTermMemory` SPI stores text facts per user and returns them in recency 
 - `RedisLongTermMemory` (`atmosphere-durable-sessions-redis`) — Lettuce-backed Redis LIST per user, can share a connection with `RedisSessionStore` / `RedisConversationPersistence`.
 
 For relevance-ranked recall over past conversation content rather than recency-ordered facts, compose `LongTermMemoryInterceptor` with `SemanticRecallInterceptor` plus a user-supplied `ContextProvider` (vector store, hybrid retriever, etc.). The `onDisconnect` lifecycle hook ensures facts are extracted before conversation history is cleared.
+
+## Durable Coordinator Turns
+
+With [durable runs](/docs/reference/durable-runs/) on, the `AgentFleet` a `@Prompt` turn receives records each call it delegates — `call`, `callAsync`, `callWithHandle`, every branch of `parallel` and `parallel(Gather, …)`, and the calls `pipeline`, `route`, `vote` and `refineUntil` make — as a step keyed by agent, skill, arguments and occurrence. When the run is resumed after a crash or a reconnect, the `@Prompt` body runs again and a call whose step committed returns its recorded result without reaching the agent (an `agent-step` event named `replayed` is emitted); only the calls that never committed are dispatched. `AgentProxy.stream`, the evaluators and a gather's winner stay live. See [A coordinator's agent calls](/docs/reference/durable-runs/#a-coordinators-agent-calls) for the full rules. On `main`, not in 4.0.80.
 
 ## Calling a Coordinator from Java
 
@@ -629,6 +633,7 @@ The built-in AI Console renders coordinator activity as **tool cards** — showi
 ## See Also
 
 - [@Agent](/docs/agents/agent/) — single-agent annotation
+- [Durable Agent Runs](/docs/reference/durable-runs/) — replay a coordinator's committed agent calls on resume
 - [Harness](/docs/agents/harness/) — the deep-agent harness and the `delegate_task` / governed-dispatch default
 - [A2A Protocol](/docs/agents/a2a/) — agent-to-agent communication protocol
 - [Skills](/docs/agents/skills/) — skill files and auto-discovery

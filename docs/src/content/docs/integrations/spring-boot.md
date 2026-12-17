@@ -110,6 +110,10 @@ atmosphere:
 
 Environment variables `LLM_MODE`, `LLM_MODEL`, `LLM_BASE_URL`, and `LLM_API_KEY` override these properties when the starter runs outside Spring configuration. See the [AI reference](../reference/ai/) for the full `AgentRuntime` SPI.
 
+### Durable runs
+
+`atmosphere.durable-runs.enabled=true` turns on the effect journal that resumes an agent run after a crash or a reconnect (SQLite by default, `atmosphere.durable-runs.*` for its path, lease, bounds and `encryption-key`). A `CheckpointCipher` bean takes precedence over the key. See [Durable Agent Runs](/docs/reference/durable-runs/).
+
 ### Parked runs
 
 With durable runs on over the bundled SQLite journal

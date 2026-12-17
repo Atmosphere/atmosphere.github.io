@@ -81,6 +81,10 @@ All properties are under the `quarkus.atmosphere.*` prefix:
 
 > **Note:** `load-on-startup` must be > 0. Quarkus skips servlet initialization when this value is <= 0, unlike the standard Servlet spec where >= 0 means "load on startup." See `modules/quarkus-extension/runtime/src/main/java/org/atmosphere/quarkus/runtime/AtmosphereConfig.java` for the full config schema.
 
+### Durable runs
+
+`quarkus.atmosphere.durable-runs.enabled=true` turns on the effect journal that resumes an agent run after a crash or a reconnect; the `quarkus.atmosphere.durable-runs.*` keys are fixed at build time except `encryption-key`, read at run time. See [Durable Agent Runs](/docs/reference/durable-runs/).
+
 ### `AgentDirectory`
 
 On both lines, servlet or Vert.x container, `@Inject AgentDirectory` gives the application's directory of agents callable from Java in-process. Its producer waits for the framework to start, as a WebSocket endpoint does, so a bean created before Atmosphere starts should inject `Instance<AgentDirectory>` and resolve it later. On `main`, not in 4.0.80. See [In-process calls](/docs/reference/ai/#in-process-calls-agentdirectory).
