@@ -35,12 +35,13 @@ you want durable HITL.
    the reviewer can go home for the night. The snapshot persists.
 4. A reviewer (human, automated gate, or the `atmosphere checkpoint`
    CLI) lists pending snapshots over HTTP, inspects them, and calls
-   `POST /api/checkpoints/{id}/approve`.
+   `POST /api/checkpoints/{id}/approve` with a reviewer token.
 5. That endpoint — an **app-level controller** that the sample provides,
-   not a framework-shipped controller — recovers the original request
-   from the persisted snapshot state, invokes an **approver** agent,
-   and chains the approver's completion as a child snapshot via
-   `store.fork(...)`. The child IS the workflow continuation.
+   not a framework-shipped controller — authenticates the reviewer,
+   recovers the original request from the persisted snapshot state,
+   invokes an **approver** agent, and saves the approver's completion as
+   a child snapshot whose `parentId` is the analyzer's snapshot. The
+   child IS the workflow continuation.
 
 The chain `analyzer → approver` now spans whatever gap separated the
 two HTTP calls, with the parent/child snapshot link providing the
@@ -210,22 +211,30 @@ public class DispatchCoordinator {
     public void onPrompt(String message, AgentFleet fleet, StreamingSession session) {
         // Step 1 — analyze. CheckpointingCoordinationJournal persists an
         // AgentCompleted snapshot automatically after this call.
+        var dispatchedAt = Instant.now();
         var analysis = fleet.agent("analyzer").call("analyze",
                 Map.of("request", message));
         if (!analysis.success()) {
-            session.stream("Analyzer failed: " + analysis.text());
+            session.send("Analyzer failed: " + analysis.text());
+            session.complete();
             return;
         }
 
-        // Step 2 — surface the checkpoint pointer so the human reviewer
-        // can find the snapshot via the REST API.
-        session.stream("Analysis complete.\n\n"
-                + "Result: " + analysis.text() + "\n\n"
-                + "Checkpointed. Review via GET /api/checkpoints?coordination=dispatch, "
-                + "then POST /api/checkpoints/{id}/approve to resume.");
+        // Step 2 — hand the reviewer the checkpoint id, verbatim (no model call).
+        // analyzerSnapshotId looks the analyzer's snapshot up in the store.
+        var pointer = analyzerSnapshotId(analysis.text(), dispatchedAt)
+                .map(id -> "Checkpoint: " + id + "\n\nReview it at GET /api/checkpoints/" + id
+                        + " and resume with POST /api/checkpoints/" + id + "/approve.")
+                .orElse("List GET /api/checkpoints?coordination=dispatch to find the checkpoint.");
+        session.send("Analysis complete.\n\nResult: " + analysis.text() + "\n\n" + pointer);
+        session.complete();
     }
 }
 ```
+
+The sample's coordinator also arms a `CommitmentSigner` on the fleet, so
+the analyzer dispatch is recorded as a signed `CommitmentRecord` (see
+[Parent-chained snapshots](#parent-chained-snapshots)).
 
 The coordinator's `@Prompt` finishes at step 2 — no thread is parked,
 the WebSocket can close, the JVM can restart. The next chapter of the
@@ -240,10 +249,13 @@ public class CheckpointController {
 
     private final CheckpointStore store;
     private final ApproverAgent approverAgent;
+    private final CheckpointOperatorAuth auth;   // resolves reviewer tokens
 
-    public CheckpointController(CheckpointStore store, ApproverAgent approverAgent) {
+    public CheckpointController(CheckpointStore store, ApproverAgent approverAgent,
+                                CheckpointOperatorAuth auth) {
         this.store = store;
         this.approverAgent = approverAgent;
+        this.auth = auth;
     }
 
     @GetMapping
@@ -260,28 +272,60 @@ public class CheckpointController {
     @PostMapping("/{id}/approve")
     public ResponseEntity<Map<String, Object>> approve(
             @PathVariable String id,
-            @RequestParam(defaultValue = "operator") String by,
-            @RequestParam(required = false) String request) {
-        var parent = store.load(CheckpointId.of(id)).orElse(null);
-        if (parent == null) {
+            @RequestParam(required = false) String by,
+            @RequestParam(required = false) String request,
+            @RequestHeader(value = "X-Atmosphere-Auth", required = false) String token,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        // Default deny: no valid reviewer token, no approval (401).
+        var principal = auth.authenticate(token, authorization);
+        if (principal.isEmpty()) {
+            return unauthorized();
+        }
+        // ?by= may only name the authenticated reviewer (403 otherwise).
+        if (by != null && !by.isBlank() && !by.equals(principal.get())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        var sourceId = CheckpointId.of(id);
+        var source = store.<Object>load(sourceId);
+        if (source.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-        var originalRequest = (request != null)
+        var originalRequest = request != null
                 ? request
-                : extractRequestFromParentState(parent);
+                : recoverRequestFromSnapshot(source.get());
 
-        // Invoke approver — runs on the HTTP thread, returns inline.
-        var decision = approverAgent.execute(originalRequest, by);
+        // Invoke the approver — runs on the HTTP thread, returns inline.
+        var approverResult = approverAgent.execute(originalRequest, principal.get());
 
-        // Fork the parent snapshot so the approver's completion is a
-        // child of the analyzer's snapshot — that link IS the durable
-        // workflow's audit trail.
-        var child = store.fork(CheckpointId.of(id),
-                "Executed '" + originalRequest + "' approved by " + by);
+        // Save the approver's completion as a child of the analyzer's
+        // snapshot — that parent link IS the durable workflow's audit trail.
+        var parent = source.get();
+        var metadata = new LinkedHashMap<>(parent.metadata());
+        metadata.put("approvedBy", principal.get());
+        var child = store.save(WorkflowSnapshot.<Object>builder()
+                .id(CheckpointId.random())
+                .parentId(sourceId)
+                .coordinationId(parent.coordinationId())
+                .agentName("approver")
+                .state(approverResult)
+                .metadata(metadata)
+                .createdAt(Instant.now())
+                .build());
         return ResponseEntity.ok(toJson(child));
     }
 }
 ```
+
+The listing is condensed from the sample's `CheckpointController` (which
+also returns `400` when it cannot recover the request). The reviewer
+tokens come from `atmosphere.checkpoint.operator-tokens` (env
+`CHECKPOINT_OPERATOR_TOKENS`), a comma-separated `token=principal` list;
+an empty list denies every mutator. The token is sent as
+`X-Atmosphere-Auth: <token>` or `Authorization: Bearer <token>`. The
+sample ships the **demo-only** token `demo-alice=alice` (a startup WARN
+says so): set real secrets before exposing it. The reads
+(`GET /api/checkpoints`, `GET /api/checkpoints/{id}`) stay open; the
+mutators (`approve`, `fork`, `DELETE`) need the token.
 
 `CheckpointController` is **app-level code** that the
 `spring-boot-checkpoint-agent` sample ships. The framework provides
@@ -301,16 +345,17 @@ T+0.1s   DispatchCoordinator.onPrompt invokes the analyzer
 T+0.5s   AnalyzerAgent returns, fleet emits AgentCompleted
 T+0.5s   CheckpointingCoordinationJournal writes a WorkflowSnapshot
          to SqliteCheckpointStore (parent id captured)
-T+0.6s   Coordinator streams "Analysis complete. Review at ..." and exits
+T+0.6s   Coordinator sends "Analysis complete. ... Checkpoint: <id>" and exits
 T+0.6s   WebSocket closes — no thread is kept alive
 
            ... minutes / hours / days / one JVM restart ...
 
 T+8h     Reviewer hits GET /api/checkpoints?coordination=dispatch
-T+8h+1m  Reviewer hits POST /api/checkpoints/<parentId>/approve?by=alice
-T+8h+1m  CheckpointController.approve loads the parent snapshot, recovers
-         the original request, invokes ApproverAgent.execute, and forks
-         a child snapshot recording the approver's completion
+T+8h+1m  Reviewer hits POST /api/checkpoints/<parentId>/approve with a token
+T+8h+1m  CheckpointController.approve authenticates the reviewer, loads the
+         parent snapshot, recovers the original request, invokes
+         ApproverAgent.execute, and saves a child snapshot recording the
+         approver's completion and approvedBy
 T+8h+1m  HTTP response carries the child snapshot id back to the reviewer
 ```
 
@@ -332,10 +377,17 @@ snapshot-2: approver decision (HITL pause #1)
 snapshot-3: payer approval (HITL pause #2)
 ```
 
-The chain is the audit trail. `store.fork(...)` is what writes it; the
-sample's commitment-record wiring adds an Ed25519 signature to each
-snapshot so the chain is cryptographically verifiable. See
-`CommitmentConfig.java` in the sample for the signer setup.
+The chain is the audit trail: each child is saved with `parentId` set
+to the snapshot it continues. The sample's commitment-record wiring
+signs the **analyzer dispatch** (Ed25519 over the record's canonical
+payload: issuer, principal, the dispatched agent and skill, the
+dispatch arguments and timestamps), so a reviewer can verify that the
+dispatch came from that coordinator and was not modified. The signature
+does **not** cover the analyzer's answer, the checkpoint chain (snapshot
+ids and `parentId` links) or the approval itself: the approval is linked
+to the signed dispatch only through that unsigned chain, so anyone who
+can write the store can relink or alter it. See `CommitmentConfig.java`
+in the sample for the signer setup.
 
 ## In-session approval (for completeness)
 
@@ -381,9 +433,16 @@ indefinitely; deletion is explicit (`DELETE /api/checkpoints/{id}`).
 3. Read the response — it includes a checkpoint id
 4. List snapshots: `curl http://localhost:8095/api/checkpoints?coordination=dispatch`
 5. **Restart the JVM** (`Ctrl-C`, then `./mvnw spring-boot:run ...` again)
-6. Approve: `curl -X POST 'http://localhost:8095/api/checkpoints/<id>/approve?by=alice'`
+6. Approve with the sample's demo reviewer token:
+   `curl -X POST -H 'X-Atmosphere-Auth: demo-alice' 'http://localhost:8095/api/checkpoints/<id>/approve'`
 7. Watch the approver run on the fresh JVM and the response carry the
-   child snapshot id back
+   child snapshot id back, with `alice` recorded as the approver
+
+The `atmosphere checkpoint` CLI does the same: `list`, `show`, `fork`,
+`approve` and `delete` against `ATMOSPHERE_CHECKPOINT_URL` (default
+`http://localhost:8095`), sending the reviewer token from `--token` or
+`ATMOSPHERE_CHECKPOINT_TOKEN` on the mutators:
+`atmosphere checkpoint approve <id> --token demo-alice`.
 
 The SQLite database lives at `target/checkpoint.db` by default. Override
 with `--atmosphere.checkpoint.sqlite.path=/path/to/durable.db` for a
