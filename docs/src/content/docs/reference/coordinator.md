@@ -74,6 +74,7 @@ wrapped as root envelopes with no parent.
 | `AgentDispatched` | coordinationId, agentName, skill, args, timestamp |
 | `AgentCompleted` | coordinationId, agentName, skill, resultText, duration, timestamp |
 | `AgentFailed` | coordinationId, agentName, skill, error, duration, timestamp |
+| `AgentSuperseded` | coordinationId, agentName, skill, duration, timestamp — a dispatch the coordinator cancelled while it ran (a loser of a `Gather` fan-out, or a cancelled `parallelCancellable` handle), a child of its `AgentDispatched` |
 | `AgentEvaluated` | coordinationId, agentName, evaluatorName, score, passed, timestamp |
 | `AgentHandoff` | coordinationId, fromAgent, toAgent, reason, timestamp |
 | `RouteEvaluated` | coordinationId, inputAgent, matchedRouteIndex, selectedAgent, matched, timestamp |
@@ -82,6 +83,8 @@ wrapped as root envelopes with no parent.
 | `CommitmentRecorded` | coordinationId, signed `CommitmentRecord`, timestamp |
 | `CoordinationCompleted` | coordinationId, totalDuration, agentCallCount, timestamp |
 | `ForkCreated` | coordinationId (new), parentCoordinationId, parentEventId, reason, timestamp |
+| `StepEntered` | coordinationId, stepPath, kind (`delegate`, `fan-out`, `conditional`, `human-gate`), timestamp — a step of a plan run by `AgentFleet.execute` started |
+| `StepSettled` | coordinationId, stepPath, outcome (`completed`, `then` / `else`, `approved`, or `failed: ` and why), timestamp |
 
 ### `CoordinationProjection` — DAG from log
 

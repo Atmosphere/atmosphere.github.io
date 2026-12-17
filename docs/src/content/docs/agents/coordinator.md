@@ -77,6 +77,7 @@ The coordinator module transitively pulls in `atmosphere-agent` and `atmosphere-
 | `harness` | `Harness[]` | `{Harness.ALL}` | The [harness](/docs/agents/harness/) features attached to this coordinator. Like the `@Agent` it subsumes, a coordinator is batteries-included by default — a declared fleet almost always wants the `delegate_task` tool and the governed dispatch edge. Opt down with `harness = {}` (bare loop) or narrow to specific features (`harness = {Harness.DELEGATION}`). The app-wide kill switch and `exclude-paths` beat this attribute. |
 | `responseAs` | `Class<?>` | `Void.class` | Target Java type for structured output from the coordinator's LLM synthesis. When set, the framework wraps the session with `StructuredOutputCapturingSession`, parses the LLM JSON response into the type, and emits `EntityStart` / `StructuredField` / `EntityComplete` events. Mirrors `@AiEndpoint#responseAs()`. |
 | `journalFormat` | `Class<? extends JournalFormat>` | `JournalFormat.class` (disabled) | Auto-emit a coordination journal as a tool card after `@Prompt` completes. Use `JournalFormat.Markdown.class` or a custom implementation; the framework emits a `ToolStart` / `ToolResult` event pair. |
+| `humanInput` | `boolean` | `false` | Offer the model the built-in `ask_human` tool, so it can ask a person a question; see [Human Input](/docs/reference/human-input/). |
 
 ### `@Fleet`
 
@@ -177,6 +178,28 @@ String strategyText = results.get("strategy").text();
 String financeText = results.get("finance").text();
 ```
 
+### Gathered Fan-Out
+
+`fleet.parallel(Gather rule, AgentCall... calls)` fans out the same way but returns as soon as `rule` is satisfied, or can no longer be, and cancels the branches still running:
+
+```java
+var g = fleet.parallel(Gather.first().within(Duration.ofSeconds(20)),
+        fleet.call("fast-analyst", "assess", Map.of("q", q)),
+        fleet.call("deep-analyst", "assess", Map.of("q", q)));
+if (g.satisfied()) {
+    session.send(g.accepted().getFirst().text());
+}
+```
+
+| Rule | Satisfied when | Unsatisfiable when |
+|------|----------------|--------------------|
+| `Gather.all()` | every branch succeeded | one branch failed |
+| `Gather.first()` | one branch succeeded | every branch failed |
+| `Gather.firstWhere(predicate)` | one result passes the `Predicate<AgentResult>` | no result passed |
+| `Gather.atLeast(n)` | `n` branches succeeded | fewer than `n` branches can still succeed |
+
+`within(Duration)` adds a deadline. The result is a `Gathered(satisfied, accepted, settled, superseded)` record: the results that counted toward the rule, every branch's result, and the branches the gather cancelled. Every branch passes the fleet's interceptors, counts against `@Fleet(maxParallel)` and is journaled (a cancelled loser as `AgentSuperseded`).
+
 ### Sequential Pipeline
 
 Execute calls one after another, feeding results forward:
@@ -216,6 +239,8 @@ Default-method additions on `AgentFleet` cover cancellable fan-out, live health,
 | `withActivityListener(AgentActivityListener)` | Returns a new fleet instance with an additional activity listener. Use inside a `@Prompt` method to wire a per-session `StreamingActivityListener(session)` so every downstream call emits streaming tool-card events. |
 | `journal()` | Access the `CoordinationJournal` for querying past events. Returns `CoordinationJournal.NOOP` when journaling is disabled. |
 | `evaluate(result, originalCall)` | Run all registered `ResultEvaluator`s on a result. Returns an empty list if no evaluators are configured. |
+| `parallel(Gather rule, AgentCall... calls)` | Fan out and return a `Gathered` as soon as the rule is decided, cancelling the losers — see [Gathered Fan-Out](#gathered-fan-out). |
+| `execute(name, input, session)` | Run a verified `@Orchestration` plan and return a `PlanOutcome` — see [Verified Plans](#verified-plans-orchestration). |
 
 ```java
 @Prompt
@@ -428,6 +453,73 @@ var result = fleet.route(weather, route -> route
 ```
 
 Every routing decision is recorded in the `CoordinationJournal`.
+
+## Verified Plans (`@Orchestration`)
+
+A coordinator can declare a plan instead of writing the dispatch by hand: a `Workflow` from `atmosphere-verifier` (`org.atmosphere.verifier.ast.Workflow`, not the checkpoint module's `Workflow<S>`) of delegates, fan-outs, conditionals and human gates. The plan is verified when the coordinator registers and again before each run, so an agent call the policy does not allow is refused before anything is dispatched. See [Plan-and-Verify](/docs/tutorial/33-plan-and-verify/#agent-plans-delegates-fan-outs-and-human-gates) for the node kinds and how the verifiers treat them.
+
+```java
+@Coordinator(name = "analyst")
+@Fleet({@AgentRef(type = ResearchAgent.class), @AgentRef(type = FinanceAgent.class),
+        @AgentRef(value = "risk", required = false)})
+public class Analyst {
+
+    @Orchestration(name = "assess", controlFlow = ControlFlowMode.BRANCHING)
+    Workflow assess() {
+        return Workflow.of("Assess a company")
+                .delegate("research", "search", Map.of("q", Workflow.ref("input.company")), "findings")
+                .fanOut("views", FanOutNode.Rule.all().within(Duration.ofSeconds(30)),
+                        Workflow.branch("finance", "audit", Map.of("on", Workflow.ref("findings")), "audit"),
+                        Workflow.branch("risk", "score", Map.of("on", Workflow.ref("findings")), "risk"))
+                .when("views.risk.score >= 80",
+                        then -> then.approve("Proceed with a high-risk company?", Duration.ofHours(4)))
+                .build();
+    }
+
+    @Prompt
+    public void onPrompt(String message, AgentFleet fleet, StreamingSession session) {
+        PlanOutcome outcome = fleet.execute("assess", Map.of("company", message), session);
+        session.send(outcome.completed()
+                ? String.valueOf(outcome.bindings().get("views"))
+                : "stopped at " + outcome.failedStep() + ": " + outcome.reason());
+    }
+}
+```
+
+An `@Orchestration` method takes no parameter, may be static or not, and returns the plan. Its attributes are `name` (default: the method's name) and `controlFlow` (default `ControlFlowMode.LINEAR_ONLY`, which refuses a conditional; `BRANCHING` admits one).
+
+**Startup verification.** When the coordinator registers, each `@Orchestration` method is called once and its plan is verified by the `PlanVerifier`s on the class path against the application's plan policy (below), in the annotation's control-flow mode. With no application policy, the plan may delegate to every `@AgentRef` of the fleet (`agent.*`). A method with a parameter or that does not return `Workflow`, a method that throws or returns `null`, two plans of one name, a delegate to an agent outside the fleet, a tool call, or any violation fails the registration with an `IllegalStateException` that lists every reason. The startup log lists each verified plan:
+
+```
+  orchestration 'assess' verified (4 steps, BRANCHING, agents: [research, finance, risk])
+```
+
+`Orchestrations.of(config)` gives the verified plans of an application (`plan(coordinator, name)`, `plans()`).
+
+**Running a plan.** `AgentFleet.execute` returns a `PlanOutcome` and never throws for a step that fails:
+
+| Method | Runs |
+|--------|------|
+| `execute(String name, Map<String, Object> input, StreamingSession session)` | The `@Orchestration` plan of that name; an unknown name dispatches nothing and returns a not-completed outcome with `failedStep == null` |
+| `execute(Workflow plan, Map<String, Object> input, StreamingSession session)` | A plan built at run time (an LLM-written one, say), verified against the application's policy narrowed to the fleet's roster |
+| `execute(Workflow plan, Map<String, Object> input, StreamingSession session, Policy policy)` | A plan verified against the given policy |
+
+`input` is what `@input.<field>` references read. The steps run on the fleet the `@Prompt` method received, so its governance interceptors, journal, `maxParallel` permits, turn cancellation and durable steps apply to each dispatch.
+
+| Step | Builder | What it does |
+|------|---------|--------------|
+| Delegate | `delegate(agent, skill, args, binding)` | `agent(name).call(skill, args)` with references resolved; binds the result text. A failed result, or an agent that is not available, stops the plan |
+| Fan-out | `fanOut(binding, rule, Workflow.branch(...)...)` | `parallel(Gather, calls)` with the matching rule; binds a map of each accepted branch's binding to its text. An unsatisfied gather stops the plan |
+| Conditional | `when(predicate, then)` / `when(predicate, then, otherwise)` | Evaluates one comparison over the bindings (`views.risk.score` reads into a map or JSON text) and runs one arm. Needs `BRANCHING` |
+| Human gate | `approve(prompt, timeout, reviewers...)` | Asks the application's [`HumanDesk`](/docs/reference/human-input/) bound to the turn a yes/no question; only a `true` answer goes on. A refusal, a declined, expired or withdrawn question, or no desk fails the gate closed |
+
+`PlanOutcome(completed, bindings, failedStep, reason)` holds what the steps bound, in order, up to the step that stopped the plan; `binding(name, Type)` reads a binding as a type (JSON text or a map converted with Jackson), empty when it cannot.
+
+**The application's plan policy.** An application narrows which agents and skills a plan may call by publishing an `org.atmosphere.verifier.policy.Policy`: a delegate is allowed only when the policy allows `agent.skill` or `agent.*` **and** the agent is an `@AgentRef` of the fleet; its taint rules, automata, capabilities and numeric invariants apply as they are. The Spring Boot starters (3 and 4) bridge a `Policy` bean — the single (or primary) one, else the one named `orchestrationPolicy`; the Quarkus extensions (3 and 4) bridge a `Policy` CDI bean the same way (`@Named("orchestrationPolicy")` when there are several). A plain host publishes it under the framework property `CoordinatorProcessor.PLAN_POLICY_PROPERTY` (`org.atmosphere.verifier.policy`) before the coordinators register.
+
+**Durability.** In a durable run, each delegate and fan-out branch is a recorded agent-call step and each plan step is marked in the run's effect journal. When the run is taken over after a crash, or wakes after a gate [parked it](/docs/reference/human-input/#parked-runs), the `@Prompt` body runs again from its start: the plan's committed calls are replayed from the journal instead of being sent again, and only the rest runs live. A gate parks the run only on the desk bound on the `@Prompt` thread, so run the plan on the fleet the `@Prompt` method received.
+
+**Limits.** At most 256 calls are dispatched per run of a plan, each fan-out branch counting as one. A fan-out branch is one delegate, not a sub-plan. A condition is a single comparison (no `&&`, `||`, `!`). Tool calls (`ToolCallNode`) are refused on a fleet: `WorkflowExecutor` runs those.
 
 ## Result Evaluation
 

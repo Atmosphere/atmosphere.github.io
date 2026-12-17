@@ -249,15 +249,24 @@ type discriminators. That means any structured-output-capable LLM can
 produce conformant plans, and the `verifier` module's compile path
 stays Jackson-free.
 
-The AST is a **sealed** hierarchy — `PlanNode permits ToolCallNode, ConditionalNode`
-— so every verifier's node-type `switch` is exhaustive and a new node kind cannot
-be added without each verifier being updated to handle it.
+The AST (`org.atmosphere.verifier.ast` — not the checkpoint module's
+`Workflow<S>`) is a `Workflow(goal, steps)` of `WorkflowStep(label, node)`s,
+and the node is a **sealed** hierarchy — `PlanNode permits ToolCallNode,
+ConditionalNode, DelegateNode, FanOutNode, HumanGateNode` — so every
+verifier's node-type `switch` is exhaustive and a new node kind cannot be
+added without each verifier being updated to handle it. The last three are
+the steps of an agent plan, run by a coordinator's fleet; see
+[Agent plans](#agent-plans-delegates-fan-outs-and-human-gates) below.
+
+`Workflow.of(goal)` builds the same AST in Java — `.call(...)`,
+`.delegate(...)`, `.fanOut(...)`, `.when(...)`, `.approve(...)`, then
+`.build()`; a step without an explicit label is labelled after its binding.
 
 ---
 
 ## Data-dependent branches and guards
 
-A plan is a flat list of tool calls by default. A policy that opts into
+A plan is a flat list of steps by default. A policy that opts into
 `ControlFlowMode.BRANCHING` may also contain a **`ConditionalNode`** — a
 data-dependent branch:
 
@@ -301,6 +310,60 @@ Crucially the *same* expression is evaluated **two ways**:
 
 Because every verifier proves **both** arms, a branch can never smuggle an unsafe
 call past the chain by hiding it behind a predicate the LLM controls.
+
+---
+
+## Agent plans: delegates, fan-outs and human gates
+
+A plan can also direct a coordinator's agents instead of calling tools. Three
+node kinds carry it:
+
+| Node | JSON step fields | What it is |
+|------|------------------|------------|
+| `DelegateNode(agent, skill, arguments, resultBinding, outputType)` | `agent`, `skill`, `arguments`, `resultBinding`, `outputType` (optional) | One call to a fleet agent's skill; binds the agent's output text |
+| `FanOutNode(branches, rule, resultBinding)` | `branches` (each `agent`, `skill`, `arguments`, `resultBinding`), `gather` (`kind`: `all`, `first`, `firstWhere` with `condition`, or `atLeast` with `n`; optional `deadlineSeconds`), `resultBinding` | Delegates run concurrently; binds a map from each **accepted** branch's binding to its text |
+| `HumanGateNode(prompt, timeout, reviewers)` | `approvalPrompt`, `timeoutSeconds`, `reviewers` | A yes/no question to a person; only an explicit approval goes on. Binds nothing |
+
+The fields a step sets select its shape, and the shapes are mutually exclusive
+(no type discriminator, as for tool calls and conditionals).
+`WorkflowJsonParser.schemaInstructions(true)` describes the fleet steps to the
+model; `schemaInstructions()` leaves them out.
+
+```java
+Workflow plan = Workflow.of("Assess a company")
+        .delegate("research", "search", Map.of("q", Workflow.ref("input.company")), "findings")
+        .fanOut("views", FanOutNode.Rule.all().within(Duration.ofSeconds(30)),
+                Workflow.branch("finance", "audit", Map.of("on", Workflow.ref("findings")), "audit"),
+                Workflow.branch("risk", "score", Map.of("on", Workflow.ref("findings")), "risk"))
+        .when("views.risk.score >= 80",
+                then -> then.approve("Proceed with a high-risk company?", Duration.ofHours(4)))
+        .build();
+```
+
+The fan-out rules are `FanOutNode.Rule.all()`, `first()`,
+`firstWhere(condition)` (a `Condition` over the outcome's `success`, `text`,
+`agent`, `skill`, or `text.<field>` when the text is JSON) and `atLeast(n)`,
+each with an optional `within(Duration)`. A reference such as
+`@views.risk` reads one branch's text, and a longer path navigates into it
+when it is JSON. The binding head `input` is reserved: `@input.company` reads
+the caller's input, is always in scope, and no step may bind `input`.
+
+**How the verifiers see them.** Every verifier treats a delegate as a call
+named `agent.skill`. The allowlist admits it when the policy lists
+`agent.skill` or `agent.*` — an agent is not a registered tool, so no
+`ToolRegistry` lookup applies — and capability, taint, automaton and SMT
+rules keyed on that name or on `agent.*` apply alike. Fan-out branches may run
+in any order and a rule that settles early may cancel the rest, so each branch
+is checked against the state before the fan-out (taint walks each branch over
+its own copy and unions the results; the automaton walks every subset of the
+branches in every order). A gate calls nothing, so it fires no automaton
+transition. A fan-out branch is a single delegate, not a sub-plan.
+
+**Who runs them.** `WorkflowExecutor` runs tool calls and conditionals; it
+does not run delegates, fan-outs or gates. A plan that holds them runs on a
+coordinator's fleet with `AgentFleet.execute(...)`, which verifies it again
+before anything is dispatched and returns a `PlanOutcome` — see
+[Verified plans on a fleet](/docs/agents/coordinator/#verified-plans-orchestration).
 
 ---
 
@@ -654,9 +717,10 @@ The chain is deliberately conservative. These are the boundaries of what it
 decides — stated as facts, not a roadmap:
 
 - **Control flow is bounded — branches, not loops.** `PlanNode permits
-  ToolCallNode, ConditionalNode`; there is no loop or iteration node, so a plan is
-  a tree of bounded depth and the both-arms proof always terminates. Under
-  `LINEAR_ONLY` (the default) even conditionals are refused.
+  ToolCallNode, ConditionalNode, DelegateNode, FanOutNode, HumanGateNode`; there
+  is no loop or iteration node, and a fan-out branch is a single delegate, so a
+  plan is a tree of bounded depth and the both-arms proof always terminates.
+  Under `LINEAR_ONLY` (the default) even conditionals are refused.
 - **Guards are a single comparison.** The `Condition` grammar is `<var> <op>
   <operand>` with no boolean combinators (`&&` / `||` / `!`) and no arithmetic.
   Richer ordering logic is expressed as automaton *structure* (states and
@@ -668,9 +732,9 @@ decides — stated as facts, not a roadmap:
 - **SMT is linear integer arithmetic.** The `atmosphere-verifier-smt` backend
   proves numeric invariants over symbolic tool-call arguments. Real and
   bit-vector theories, and loop-carried cost/budget proofs, are out of scope.
-- **Plans are closed.** Every binding is produced by a step; there is no separate
-  "external inputs" section, so a reference to an externally-supplied env key fails
-  well-formedness by design.
+- **Plans are closed.** Every binding is produced by a step, except the reserved
+  head `input`, which names the caller's input; a reference to any other
+  externally-supplied env key fails well-formedness by design.
 
 Within these boundaries the structural and SMT guarantees cover the canonical
 prompt-injection and over-privilege attack classes the verifier is built for.
