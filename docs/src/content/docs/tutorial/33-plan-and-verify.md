@@ -150,7 +150,7 @@ def-before-use.
 
 **`StructureVerifier` — the control-flow gate.** Runs first (priority 5) and
 enforces the policy's `ControlFlowMode`. Under `LINEAR_ONLY` (the default) any
-`ConditionalNode` is a violation: the plan must be a flat list of tool calls, so
+`ConditionalNode` is a violation: the plan must be a flat list of steps, so
 the static proof covers the *single* sequence that runs — the linear-workflow
 model of Meijer's paper. Under `ControlFlowMode.BRANCHING` conditionals are
 admitted, and every verifier below — the structural checks *and* the SMT layer —
@@ -389,9 +389,11 @@ The moving parts map one-to-one to source under
 **The plan AST** — immutable, sealed, Jackson-free
 
 - `Workflow` → ordered `WorkflowStep`s; each step's node is a `ToolCallNode`
-  (`toolName`, arguments map, `resultBinding`) or a `ConditionalNode`
-  (`predicate`, `thenSteps`, `elseSteps`) — the sealed
-  `PlanNode permits ToolCallNode, ConditionalNode`. `SymRef` models the
+  (`toolName`, arguments map, `resultBinding`), a `ConditionalNode`
+  (`predicate`, `thenSteps`, `elseSteps`), or one of the agent-plan nodes
+  `DelegateNode`, `FanOutNode` and `HumanGateNode` — the sealed
+  `PlanNode permits ToolCallNode, ConditionalNode, DelegateNode, FanOutNode,
+  HumanGateNode`. `SymRef` models the
   `"@binding"` references, resolved by the executor **after** verification
   (`@@` escapes a literal `@`).
 
