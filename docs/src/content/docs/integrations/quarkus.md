@@ -1,15 +1,19 @@
 ---
 title: "Quarkus"
-description: "Build-time processing for Quarkus 3.39.5+"
+description: "Build-time processing for Quarkus 3.39.5+ and Quarkus 4"
 ---
 
 # Quarkus Integration
 
 A Quarkus extension that integrates Atmosphere with Quarkus 3.39.5+. Provides build-time annotation scanning via Jandex, Arc CDI integration, and build-time reflection registration for GraalVM Native Image.
 
-CI builds `samples/quarkus-chat` into a native binary and asserts exactly one thing: a `@ManagedService` serves a real long-polling connection. WebSocket, SSE, `@Message` round-trips and the AI stack are **not** covered by any native lane -- see [GraalVM Native Image](#graalvm-native-image) for the full scope.
+Two lines ship, like the Spring Boot starters: `atmosphere-quarkus-extension` targets Quarkus 3 (built and tested against 3.39.5) and `atmosphere-quarkus4-extension` targets Quarkus 4 (built and tested against 4.0.1). Pick the one that matches your application's Quarkus; the two never go on one classpath. The Java packages, the `quarkus.atmosphere.*` configuration keys and the behaviour are the same; the [Quarkus 4 README](https://github.com/Atmosphere/atmosphere/blob/main/modules/quarkus4-extension/README.md) lists what differs.
+
+CI builds `samples/quarkus-chat` (Quarkus 3) into a native binary and drives it over long-polling, WebSocket and SSE, then checks that `ServiceLoader` finds an `AgentRuntime` provider in the image. The AI stack (`@AiEndpoint`, `@Agent`) and the Quarkus 4 line are **not** covered by any native lane -- see [GraalVM Native Image](#graalvm-native-image) for the full scope.
 
 ## Maven Coordinates
+
+For Quarkus 4, use `atmosphere-quarkus4-extension` in place of `atmosphere-quarkus-extension` below (its deployment artifact is `atmosphere-quarkus4-extension-deployment`).
 
 ```xml
 <dependency>
@@ -77,6 +81,10 @@ All properties are under the `quarkus.atmosphere.*` prefix:
 
 > **Note:** `load-on-startup` must be > 0. Quarkus skips servlet initialization when this value is <= 0, unlike the standard Servlet spec where >= 0 means "load on startup." See `modules/quarkus-extension/runtime/src/main/java/org/atmosphere/quarkus/runtime/AtmosphereConfig.java` for the full config schema.
 
+### Parked runs
+
+With durable runs on over the bundled SQLite journal (`quarkus.atmosphere.durable-runs.enabled=true`, `atmosphere-checkpoint` on the classpath), both Quarkus lines also start durable timers beside the journal and install the application's park timers, so a `HumanDesk` question that outlives its turn parks the run instead of holding a thread. `quarkus.atmosphere.ai.human.max-parked-runs` (read at run time) bounds the parked runs: 256 when unset, `0` turns parking off for new questions. See [Human Input (HumanDesk)](/docs/reference/human-input/#parked-runs).
+
 ## Container modes
 
 `quarkus.atmosphere.container` picks how the `servlet-path` mapping is served:
@@ -121,7 +129,7 @@ cd samples/quarkus-chat && ../../mvnw clean package -Pnative
 
 Requires GraalVM JDK 21+ or Mandrel. Use `-Dquarkus.native.container-build=true` to build without a local GraalVM installation.
 
-Atmosphere resolves much of its own machinery by name -- broadcaster caches, interceptors, annotation processors, encoders -- so ahead-of-time compilation drops classes that nothing statically references. The extension registers those classes at build time from three sources: the Jandex index (annotated classes, plus any class named inside `@Message(encoders/decoders)` or `@Ready(encoders)`), a short list of Quarkus-specific runtime classes, and the `NativeImageMetadataProvider` SPI described below.
+Atmosphere resolves much of its own machinery by name -- broadcaster caches, interceptors, annotation processors, encoders -- so ahead-of-time compilation drops classes that nothing statically references. The extension registers those classes at build time from three sources: the Jandex index (annotated classes, plus any class named inside `@Message(encoders/decoders)` or `@Ready(encoders)`), a short list of Quarkus-specific runtime classes, and the `NativeImageMetadataProvider` SPI described below. The same SPI also names the interfaces Atmosphere looks up with `ServiceLoader`, so their providers reach the image (see [ServiceLoader providers](#serviceloader-providers)).
 
 ### What CI proves
 
@@ -131,18 +139,20 @@ Job `quarkus-native` in [`native-image-ci.yml`](https://github.com/Atmosphere/at
 curl "http://localhost:8080/atmosphere/chat?X-Atmosphere-tracking-id=0&X-Atmosphere-Framework=2.3&X-Atmosphere-Transport=long-polling&X-Cache-Date=0"
 ```
 
-The job fails unless the application log then contains `connected (broadcaster:`, a line only `Chat.onReady()` writes. Passing establishes, under a real native image: `@ManagedService` discovery from the Jandex index, handler registration, `Broadcaster` construction (and therefore its by-name-loaded cache class), `@Inject` of `AtmosphereResource` and a `@Named` `Broadcaster`, and `@Ready` firing -- over **long-polling**. A sibling job asserts the same path on the Spring Boot 4 starter with `samples/spring-boot-chat`.
+The job fails unless the application log then contains `connected (broadcaster:`, a line only `Chat.onReady()` writes. Passing establishes, under a real native image: `@ManagedService` discovery from the Jandex index, handler registration, `Broadcaster` construction (and therefore its by-name-loaded cache class), `@Inject` of `AtmosphereResource` and a `@Named` `Broadcaster`, and `@Ready` firing -- over **long-polling**. The job then drives `scripts/native/NativeTransportProbe.java` against the binary: two WebSocket clients cross the Vert.x handshake bridge and prove broadcaster fan-out plus the `JacksonEncoder` / `JacksonDecoder` `@Message` round-trip, and an SSE subscriber receives a message sent over a WebSocket.
+
+Last, it calls `GET /api/admin/runtimes` and fails unless the log shows `AgentRuntime discovered:` and never `No AgentRuntime on classpath`. That check covers the `AgentRuntime` lookup on Quarkus 3; the other `ServiceLoader` interfaces go through the same build step, but no native request drives them. A sibling job asserts the long-polling path, the same probe and the room protocol on the Spring Boot 4 starter with `samples/spring-boot-chat`.
 
 ### What CI does not prove
 
 No native lane covers anything below. None of it should be described as native-verified until one does:
 
-- **WebSocket** -- the smoke test pins the transport to long-polling by hand, so `quarkus.atmosphere.websocket-support` carries JVM-mode evidence only.
-- **SSE, transport negotiation and fallback.**
-- **`@Message` round-trip.** `registerEncoderDecoderClasses` does register the Quick Start's `JacksonEncoder` / `JacksonDecoder`, but the lane never POSTs a message, so the encode/decode path is compiled and never exercised.
-- **Rooms / `@RoomService`, presence, broadcast fan-out, `@Disconnect`, `@Heartbeat`.**
-- **The AI stack.** `samples/quarkus-ai-chat` has no native job and is not in the workflow's path filters; every `@AiEndpoint` statement on this page is JVM-mode evidence only.
-- **Injection beyond what `@Ready` needs.**
+- **Transport negotiation and fallback** -- the probe pins each transport explicitly; negotiation is an atmosphere.js client behaviour.
+- **Rooms / `@RoomService`, presence.** `quarkus-chat` does not enable the room protocol; the room checks run only on the Spring Boot lane.
+- **`@Disconnect` and `@Heartbeat`.**
+- **The AI stack.** `samples/quarkus-ai-chat` has no native job and is not in the workflow's path filters; every `@AiEndpoint` statement on this page is JVM-mode evidence only. The `AgentRuntime` lookup above is the one AI path a native request drives.
+- **The Quarkus 4 line.** CI builds only the Quarkus 3 sample natively.
+- **Injection beyond what the sample uses.**
 
 > **Note:** Failures in this area are quiet rather than loud. A missing broadcaster-cache hint makes `createBroadcaster` throw `ClassNotFoundException`, which `ManagedServiceProcessor` catches and logs before carrying on -- the process starts, serves static content and answers a health probe, and the annotated endpoint simply never exists. A native coverage claim therefore has to name the request that was driven and the assertion that was made; "it booted" is not one.
 
@@ -154,7 +164,13 @@ No native lane covers anything below. None of it should be described as native-v
 - four Quarkus-specific runtime classes (`QuarkusAtmosphereObjectFactory`, `QuarkusAtmosphereServlet`, `QuarkusJSR356AsyncSupport`, `LazyAtmosphereConfigurator`);
 - `NativeImageMetadata.collect()` -- the merged `reflectiveTypes()` and `resourcePatterns()` of every `NativeImageMetadataProvider` on the build classpath, emitted as `ReflectiveClassBuildItem`s and `NativeImageResourceBuildItem`s, with the counts and provider names logged at INFO.
 
-Two sibling build steps complete the picture: `registerPoolReflection` reads `AtmosphereReflectiveTypes.poolTypes()` behind a `commons-pool2` presence check, and `registerEncoderDecoderClasses` walks the Jandex index for `@Message(encoders/decoders)` and `@Ready(encoders)` so classes named only inside an annotation survive the image.
+Sibling build steps complete the picture: `registerPoolReflection` reads `AtmosphereReflectiveTypes.poolTypes()` behind a `commons-pool2` presence check, `registerEncoderDecoderClasses` walks the Jandex index for `@Message(encoders/decoders)` and `@Ready(encoders)` so classes named only inside an annotation survive the image, and `registerServiceProviders` registers the `ServiceLoader` providers described next.
+
+### ServiceLoader providers
+
+Quarkus turns off GraalVM's own `ServiceLoader` registration (`quarkus.native.auto-service-loader-registration` is `false` by default) and registers only what an extension asks for. A provider left out is found on the JVM and silently absent in the native image -- the AI registry, for instance, falls back to its built-in runtime instead of failing.
+
+`NativeImageMetadataProvider.serviceInterfaces()` names the interfaces a module looks up with `ServiceLoader`. `registerServiceProviders` then registers, for each of them, every provider listed in `META-INF/services/<interface>` anywhere on the application's classpath, and logs the result at INFO (`Atmosphere ServiceLoader providers registered for native image: ...`). Atmosphere's modules declare their interfaces this way, so an application's own provider of an Atmosphere interface (a `CoordinationJournal`, an `AgentRuntime`) is registered without a `NativeImageMetadataProvider` of its own. Both Quarkus lines run this build step; it is native-verified on Quarkus 3 only, through the `AgentRuntime` check above.
 
 ### Contributing your own reflective types
 
@@ -194,7 +210,7 @@ com.example.chat.ExampleMetadataProvider
 
 `isAvailable()` (default `true`) lets a provider covering an optional dependency exclude itself when that dependency is absent; `priority()` only orders the emitted output. Collection is a **union**, so no provider can suppress another's types.
 
-`atmosphere-runtime` is currently the only Atmosphere artifact shipping providers (`CoreNativeImageMetadataProvider` and `PoolNativeImageMetadataProvider`); the SPI exists so that other modules and applications can contribute without a change to this build step. Those same providers generate `META-INF/native-image/org.atmosphere/atmosphere-runtime/reachability-metadata.json` inside `atmosphere-runtime`, which GraalVM reads on its own -- that file is what a plain-servlet or embedded deployment relies on, with no integration module and no configuration. The Quarkus build step exists because Quarkus consumes build items rather than that file.
+A provider that looks up its own interface with `ServiceLoader` also overrides `serviceInterfaces()` to name it. `atmosphere-runtime` ships `CoreNativeImageMetadataProvider` and `PoolNativeImageMetadataProvider`; `atmosphere-ai`, `atmosphere-checkpoint`, `atmosphere-coordinator`, `atmosphere-sandbox` and `atmosphere-verifier` each ship one of their own. The providers of `atmosphere-runtime` generate `META-INF/native-image/org.atmosphere/atmosphere-runtime/reachability-metadata.json` inside `atmosphere-runtime`, which GraalVM reads on its own -- that file is what a plain-servlet or embedded deployment relies on, with no integration module and no configuration. The Quarkus build step exists because Quarkus consumes build items rather than that file.
 
 Quarkus does **not** consume the `META-INF/atmosphere/annotated-classes.txt` index that `atmosphere-runtime`'s annotation processor writes. That index serves runtimes which would otherwise scan the classpath at runtime -- something a native image makes impossible -- and Jandex already indexes annotations at build time here.
 
