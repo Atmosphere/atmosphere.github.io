@@ -19,18 +19,18 @@ Semantic Kernel landed as the 7th `AgentRuntime` in Atmosphere 4.0.36; AgentScop
 </dependency>
 ```
 
-You will also need Semantic Kernel's own dependencies (kernel core + the aiservices provider you want, typically OpenAI or Azure OpenAI):
+You will also need Semantic Kernel's own dependencies (kernel core + the aiservices provider you want, typically OpenAI or Azure OpenAI). Atmosphere 4.0.80 builds against Semantic Kernel 1.5.0 (`<semantickernel.version>1.5.0</semantickernel.version>`):
 
 ```xml
 <dependency>
     <groupId>com.microsoft.semantic-kernel</groupId>
     <artifactId>semantickernel-api</artifactId>
-    <version>4.0.77</version>
+    <version>${semantickernel.version}</version>
 </dependency>
 <dependency>
     <groupId>com.microsoft.semantic-kernel</groupId>
     <artifactId>semantickernel-aiservices-openai</artifactId>
-    <version>4.0.77</version>
+    <version>${semantickernel.version}</version>
 </dependency>
 ```
 

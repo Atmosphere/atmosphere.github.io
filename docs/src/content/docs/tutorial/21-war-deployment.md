@@ -21,6 +21,12 @@ Deploy Atmosphere as a standard WAR to any Servlet 6.0+ container with WebSocket
     <artifactId>my-chat</artifactId>
     <packaging>war</packaging>
 
+    <properties>
+        <!-- the versions Atmosphere 4.0.80 builds against -->
+        <jakarta-inject-api.version>2.0.1</jakarta-inject-api.version>
+        <jackson.version>3.2.3</jackson.version>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.atmosphere</groupId>
@@ -31,13 +37,14 @@ Deploy Atmosphere as a standard WAR to any Servlet 6.0+ container with WebSocket
         <dependency>
             <groupId>jakarta.inject</groupId>
             <artifactId>jakarta.inject-api</artifactId>
-            <version>4.0.77</version>
+            <version>${jakarta-inject-api.version}</version>
         </dependency>
 
+        <!-- Jackson 3: atmosphere-runtime's optional JSON backend -->
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
+            <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <version>4.0.77</version>
+            <version>${jackson.version}</version>
         </dependency>
     </dependencies>
 </project>

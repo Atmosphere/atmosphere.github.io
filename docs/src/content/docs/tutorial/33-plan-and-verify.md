@@ -588,16 +588,21 @@ adding the bindings jar plus the platform native classifiers, then putting the
 natives on `java.library.path`:
 
 ```xml
+<properties>
+  <!-- the Z3 bindings atmosphere-verifier-smt is verified with (java-smt 5.0.1) -->
+  <javasmt-solver-z3.version>4.14.0</javasmt-solver-z3.version>
+</properties>
+
 <dependency>
-  <groupId>org.sosy-lab</groupId><artifactId>javasmt-solver-z3</artifactId><version>4.0.77</version>
+  <groupId>org.sosy-lab</groupId><artifactId>javasmt-solver-z3</artifactId><version>${javasmt-solver-z3.version}</version>
 </dependency>
 <!-- macOS arm64 (verified). Linux x64 → libz3-x64 / .so; Windows x64 → .dll -->
 <dependency>
-  <groupId>org.sosy-lab</groupId><artifactId>javasmt-solver-z3</artifactId><version>4.0.77</version>
+  <groupId>org.sosy-lab</groupId><artifactId>javasmt-solver-z3</artifactId><version>${javasmt-solver-z3.version}</version>
   <classifier>libz3-arm64</classifier><type>dylib</type>
 </dependency>
 <dependency>
-  <groupId>org.sosy-lab</groupId><artifactId>javasmt-solver-z3</artifactId><version>4.0.77</version>
+  <groupId>org.sosy-lab</groupId><artifactId>javasmt-solver-z3</artifactId><version>${javasmt-solver-z3.version}</version>
   <classifier>libz3java-arm64</classifier><type>dylib</type>
 </dependency>
 ```
