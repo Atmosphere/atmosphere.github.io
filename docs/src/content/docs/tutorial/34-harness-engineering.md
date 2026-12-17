@@ -169,7 +169,7 @@ concrete real-session evidence — don't loosen existing ones.
 A typical session might go:
 
 1. Claude claims "X is shipped" based on a 30-day-old memory file.
-2. ChefFamille (or `git grep` self-catch) says "verified by grep — that
+2. The project maintainer (or a `git grep` self-catch) says "verified by grep — that
    class doesn't exist on `main`".
 3. Claude reads the actual source, confirms the drift.
 4. Claude appends an entry to `.harness/drift-log.md` documenting the
