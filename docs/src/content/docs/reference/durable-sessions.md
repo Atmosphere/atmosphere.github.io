@@ -27,10 +27,24 @@ atmosphere.durable-sessions.enabled=true
 
 The `DurableSessionInterceptor` handles the full lifecycle:
 
-1. Client connects without a token -- a new session is created and the token is returned in the `X-Atmosphere-Session-Token` response header
+1. Client connects without a token -- a new session is created and the token is returned in the `X-Atmosphere-Session-Token` response header (and, to a WebSocket client that asks, in band -- see [Token delivery](#token-delivery))
 2. Client reconnects with the token -- broadcaster/room memberships are restored, the resource ID is updated
-3. On disconnect -- current state is saved
-4. Expired sessions are cleaned up on a background thread (default: 1 hour TTL)
+3. On disconnect -- current state is saved, unless the client left on purpose (see [Leaving ends the session](#leaving-ends-the-session))
+4. Expired sessions are cleaned up on a background thread (default: 24 hour TTL, `atmosphere.durable-sessions.session-ttl` on Spring Boot)
+
+## Token delivery
+
+The server sends the session token as the `X-Atmosphere-Session-Token` response header. A WebSocket client cannot read the upgrade response's headers, so one that sends `X-Atmosphere-Session-Token-Inband=true` (header or query parameter; atmosphere.js does on every WebSocket connect) also gets one `X-Atmosphere-Session-Token=<token>` frame once its connection is suspended. A client that does not ask never gets it. The client re-sends the token as `X-Atmosphere-Session-Token` (header or query parameter) when it reconnects; the restored session re-joins its rooms and broadcasters once the new connection is suspended.
+
+A session whose token the server no longer knows (expired, or another store) is replaced by a new one: the response carries the new token, which the client keeps in place of the one it sent. The state of the connections still open when the framework stops is saved before they are closed.
+
+The token is a **bearer credential** for the session's rooms and broadcasters. atmosphere.js keeps it in the tab's `sessionStorage`, so a reload rejoins the session, and forgets it when the application closes the subscription (`Subscription.close()`) or calls `clearSessionToken(url)` (a sign-out); a reconnect, a reload and `Subscription.abandon()` keep it. See [atmosphere.js — Durable Session Tokens](/docs/clients/javascript/#durable-session-tokens).
+
+## Leaving ends the session
+
+A client that leaves on purpose also ends the session on the server: a WebSocket closed with `1000`, or an HTTP transport's close message without the going-away reason (what `Subscription.close()` sends), removes the stored session, so its token no longer rejoins anything. A page that is reloaded or left (`1001`, a going-away close message), a lost connection and a server stop keep the session for its TTL.
+
+In-band delivery and these close semantics shipped in 4.0.78.
 
 ## SessionStore Implementations
 

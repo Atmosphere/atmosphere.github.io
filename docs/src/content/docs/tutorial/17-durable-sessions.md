@@ -11,10 +11,11 @@ When a server restarts, all in-memory state is lost -- room memberships, broadca
 
 The durable session lifecycle is driven by the `DurableSessionInterceptor`:
 
-1. **First connect** -- the interceptor creates a `DurableSession`, saves it via the `SessionStore`, and returns a token to the client in the `X-Atmosphere-Session-Token` response header.
+1. **First connect** -- the interceptor creates a `DurableSession`, saves it via the `SessionStore`, and returns a token to the client in the `X-Atmosphere-Session-Token` response header. A WebSocket client cannot read that header, so one that sends `X-Atmosphere-Session-Token-Inband=true` (atmosphere.js does) also receives the token as one in-band frame — see [Token delivery](/docs/reference/durable-sessions/#token-delivery).
 2. **During the connection** -- the interceptor registers a disconnect listener that captures the resource's current rooms and broadcaster subscriptions into the session store.
 3. **Reconnect** -- if the client sends the token back in the `X-Atmosphere-Session-Token` request header (or as a query parameter), the interceptor restores the session: it re-joins the resource to its previous broadcasters and rooms using `BroadcasterFactory.lookup()` and `RoomManager.room().join()`.
-4. **Expiration** -- a background thread periodically calls `store.removeExpired(ttl)` to clean up sessions that have not been seen within the configured TTL (default: 24 hours).
+4. **Leaving** -- a client that leaves on purpose (a WebSocket closed with `1000`, or the close message `Subscription.close()` sends) ends its stored session; a reload, a lost connection or a server stop keeps it for its TTL.
+5. **Expiration** -- a background thread periodically calls `store.removeExpired(ttl)` to clean up sessions that have not been seen within the configured TTL (default: 24 hours).
 
 ## The DurableSession Record
 

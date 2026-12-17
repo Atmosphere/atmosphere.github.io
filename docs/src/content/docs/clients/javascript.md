@@ -668,20 +668,28 @@ atmosphere.js 5.0.54 and earlier do not have these handlers. See
 
 ## Durable Session Tokens
 
-`atmosphere.js` supports durable sessions (see [Durable Sessions tutorial](/docs/tutorial/17-durable-sessions/)) via the `sessionToken` request property. The server assigns a token on first connect and sends it in the response headers; the client stores it (e.g., in `localStorage`) and replays it on reconnect to resume the same logical session across page refreshes and network outages:
+`atmosphere.js` supports durable sessions (see [Durable Sessions](/docs/reference/durable-sessions/)) on its own: it keeps the token the server assigns — from the `X-Atmosphere-Session-Token` response header (long-polling, streaming, SSE) or, over WebSocket, from the in-band frame it asks for with `X-Atmosphere-Session-Token-Inband=true` — re-sends it on every reconnect, and keeps it in the tab's `sessionStorage`, so a page reload rejoins the same session. No application code is needed:
 
 ```typescript
+import { atmosphere, clearSessionToken } from 'atmosphere.js';
+
 const sub = await atmosphere.subscribe({
   url: '/atmosphere/chat',
   transport: 'websocket',
-  sessionToken: localStorage.getItem('atmosphere-session') ?? undefined,
 }, {
-  open: (response) => {
-    const token = response.headers['X-Atmosphere-Session-Token'];
-    if (token) localStorage.setItem('atmosphere-session', token);
-  },
+  message: (response) => console.log('Received:', response.responseBody),
 });
+
+// Leaving for good: the server removes the stored session and the client forgets the token.
+await sub.close();
+
+// Sign-out without a subscription at hand: drop the kept token for that URL.
+clearSessionToken('/atmosphere/chat');
 ```
+
+- `sessionToken` on the request sends that token instead of the one the client keeps.
+- A token the server hands back that differs from the one sent (the server no longer knew it) replaces it.
+- The token is a bearer credential for the session's rooms and broadcasters. `Subscription.close()` forgets it (and the server ends the session); a reconnect, a reload and `Subscription.abandon()` keep it.
 
 ## Client-side Interceptors
 
