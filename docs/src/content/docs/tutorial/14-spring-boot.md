@@ -84,8 +84,9 @@ public class ChatApplication {
 `@ManagedService` works exactly as documented in earlier chapters. Spring's `ApplicationContext` is wired via `SpringAtmosphereObjectFactory`, so `@Inject` resolves both Atmosphere-managed objects (like `AtmosphereResource`, `Broadcaster`) and Spring beans.
 
 ```java
-@ManagedService(path = "/atmosphere/chat",
-                atmosphereConfig = MAX_INACTIVE + "=120000")
+@ManagedService(path = "/atmosphere/chat", atmosphereConfig = {
+        MAX_INACTIVE + "=120000",
+        CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS + "=30"})
 public class Chat {
 
     @Inject

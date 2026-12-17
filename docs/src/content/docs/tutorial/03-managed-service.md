@@ -236,7 +236,9 @@ private AtmosphereResourceEvent event;
 From the chat sample:
 
 ```java
-@ManagedService(path = "/chat", atmosphereConfig = MAX_INACTIVE + "=120000")
+@ManagedService(path = "/chat", atmosphereConfig = {
+        MAX_INACTIVE + "=120000",
+        CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS + "=30"})
 public class Chat {
 
     @Inject
@@ -388,7 +390,9 @@ private String room;
 Here is the complete chat sample showing all the concepts from this chapter working together:
 
 ```java
-@ManagedService(path = "/chat", atmosphereConfig = MAX_INACTIVE + "=120000")
+@ManagedService(path = "/chat", atmosphereConfig = {
+        MAX_INACTIVE + "=120000",
+        CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS + "=30"})
 public class Chat {
     private final Logger logger = LoggerFactory.getLogger(Chat.class);
 

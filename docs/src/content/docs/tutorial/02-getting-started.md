@@ -276,7 +276,9 @@ If you prefer Spring Boot, add the starter dependency instead:
 The auto-configuration handles servlet registration for you. Your `@ManagedService` class is identical -- only the path prefix differs by convention. From the Spring Boot chat sample (`samples/spring-boot-chat`):
 
 ```java
-@ManagedService(path = "/atmosphere/chat", atmosphereConfig = MAX_INACTIVE + "=120000")
+@ManagedService(path = "/atmosphere/chat", atmosphereConfig = {
+        MAX_INACTIVE + "=120000",
+        CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS + "=30"})
 public class Chat {
 
     @Inject

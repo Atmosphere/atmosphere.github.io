@@ -63,8 +63,9 @@ quarkus.log.category."org.atmosphere".level=DEBUG
 The same `@ManagedService` annotation works identically in Quarkus:
 
 ```java
-@ManagedService(path = "/atmosphere/chat",
-                atmosphereConfig = MAX_INACTIVE + "=120000")
+@ManagedService(path = "/atmosphere/chat", atmosphereConfig = {
+        MAX_INACTIVE + "=120000",
+        CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS + "=30"})
 public class Chat {
 
     @Inject

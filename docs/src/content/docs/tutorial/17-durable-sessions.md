@@ -132,7 +132,9 @@ That is the only configuration needed. The auto-configuration picks up the `Sess
 The `@ManagedService` class does not need any durable-session-specific code. The interceptor handles everything transparently:
 
 ```java
-@ManagedService(path = "/atmosphere/chat", atmosphereConfig = MAX_INACTIVE + "=120000")
+@ManagedService(path = "/atmosphere/chat", atmosphereConfig = {
+        MAX_INACTIVE + "=120000",
+        CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS + "=30"})
 public class Chat {
 
     private final Logger logger = LoggerFactory.getLogger(Chat.class);

@@ -193,7 +193,9 @@ The SDK auto-configures from environment variables:
 The `@ManagedService` class has no tracing-specific code. The `AtmosphereTracing` interceptor is auto-configured:
 
 ```java
-@ManagedService(path = "/atmosphere/ai-chat", atmosphereConfig = MAX_INACTIVE + "=120000")
+@ManagedService(path = "/atmosphere/ai-chat", atmosphereConfig = {
+        MAX_INACTIVE + "=120000",
+        CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS + "=30"})
 public class Chat {
 
     private static final Logger logger = LoggerFactory.getLogger(Chat.class);
