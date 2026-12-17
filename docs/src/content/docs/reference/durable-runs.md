@@ -21,7 +21,7 @@ section *Durable Agent Runs*.
 Recording the `@Prompt` input, model turns, memory writes and a coordinator's
 agent calls, re-invoking the `@Prompt` body on resume, journal encryption and
 the startup log of recordable steps are on `main` (4.0.81-SNAPSHOT), not in
-4.0.80. A node on 4.0.77 or earlier sharing a journal with a newer one: see
+4.0.80. A node on 4.0.80 or earlier sharing a journal with a newer one: see
 [Nodes on different versions](#nodes-on-different-versions).
 :::
 
@@ -228,12 +228,15 @@ The cipher itself is described in
 
 ## Nodes on different versions
 
-Atmosphere 4.0.77 and earlier record and read only the `RUN_INPUT`,
-`LLM_ROUND`, `TOOL_CALL` and `APPROVAL` steps. Such a node sharing a journal
-with a newer one ignores the newer steps: it resumes a run from its `RUN_INPUT`
-seed only (a run with only a `PROMPT_INPUT` seed is not resumable there) and
-runs model turns and agent calls again live. A node on 4.0.80 or earlier does
-not know `PLAN_STEP`. A node from before the journal's encryption support reads
+Atmosphere 4.0.80 and earlier record and read only the `RUN_INPUT`,
+`LLM_ROUND`, `TOOL_CALL` and `APPROVAL` steps (the `EffectKind` of the
+`atmosphere-4.0.80` tag). Such a node sharing a journal with a newer one
+ignores the newer steps (`PROMPT_INPUT`, `AGENT_CALL`, `MODEL_TURN`,
+`MEMORY_WRITE`, `HUMAN_INPUT`, `PLAN_STEP`): it resumes a run from its
+`RUN_INPUT` seed only (a run with only a `PROMPT_INPUT` seed is not resumable
+there) and runs model turns and agent calls again live. `EffectJournal.fold`
+over a whole run that holds one of them fails there (the framework itself does
+not call it). A node from before the journal's encryption support reads
 an encrypted payload as its `enc:v1:` string instead of failing. **Upgrade
 every node that shares a journal**, and turn `encryption-key` on only once they
 all support it.

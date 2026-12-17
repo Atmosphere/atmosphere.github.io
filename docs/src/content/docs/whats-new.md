@@ -93,7 +93,7 @@ longer live invokes the `@Prompt` body again: committed model turns and agent
 calls replay from the journal without calling the model or the agent, and only
 the rest runs live. The SQLite journal can encrypt its payloads
 (`durable-runs.encryption-key`), and the application logs at startup which
-steps each endpoint can record. Nodes on 4.0.77 or earlier cannot read the new
+steps each endpoint can record. Nodes on 4.0.80 or earlier cannot read the new
 step kinds. See [Durable Agent Runs](/docs/reference/durable-runs/).
 
 **Spring AI 2.1 decision models.** With `atmosphere-spring-ai`, the
