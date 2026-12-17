@@ -83,23 +83,23 @@ The following have been removed or replaced in 4.0:
 
 ### Native Image
 
-Both integrations are covered by a GraalVM Native Image job that runs on every change to the runtime, the starters or the extension. That job asserts exactly one thing, on both runtimes: a `@ManagedService` serves a real long-polling connection from a native binary. It builds `samples/spring-boot-chat` with `-Pnative` and `samples/quarkus-chat` with `-Dnative`, starts each binary, opens a long-polling connection to `/atmosphere/chat`, and fails unless the annotated `@Ready` method actually ran.
+Both integrations are covered by a GraalVM Native Image job that runs on every change to the runtime, the starters or the extension. It builds `samples/spring-boot-chat` and `samples/quarkus-chat` (Quarkus 3) into native binaries, starts each, opens a long-polling connection to `/atmosphere/chat` and fails unless the annotated `@Ready` method actually ran. It then drives `scripts/native/NativeTransportProbe.java` against each binary: WebSocket broadcaster fan-out with the `JacksonEncoder` / `JacksonDecoder` `@Message` round-trip, and SSE delivery, plus the room protocol on the Spring Boot binary. On Quarkus it also checks that `ServiceLoader` finds an `AgentRuntime` provider in the image. A separate job builds `samples/spring-boot-ai-chat` natively and fails unless a `POST /atmosphere/v1/chat/completions` returns assistant content.
 
-:::caution[What that job does not cover]
+:::caution[What those jobs do not cover]
 Everything below is untested under Native Image, so none of it is claimed to work there:
 
-- WebSocket, SSE, and transport negotiation/fallback
-- `@Message` encoder/decoder round-trips
-- Rooms, `@RoomService`, presence, broadcast fan-out
-- `@AiEndpoint` and `@Agent` — no native job builds the AI sample
-- Injection beyond what `@Ready` requires
+- Transport negotiation/fallback (each transport is pinned explicitly)
+- Rooms and presence on Quarkus (`quarkus-chat` does not enable the room protocol)
+- `@AiEndpoint` and `@Agent` on Quarkus — no native job builds the Quarkus AI sample
+- The Quarkus 4 line (`atmosphere-quarkus4-*`) — CI builds only the Quarkus 3 sample natively
+- Injection beyond what the samples use
 
 If you depend on any of these, verify them against your own native build before migrating.
 :::
 
 The migration itself requires no native-specific configuration. `atmosphere-runtime` ships `META-INF/native-image/org.atmosphere/atmosphere-runtime/reachability-metadata.json`, which GraalVM reads automatically, so a plain-servlet or embedded deployment needs no integration module. Your own annotated classes are indexed at compile time by `org.atmosphere.nativeimage.AtmosphereAnnotationIndexProcessor`, an annotation processor auto-discovered from `atmosphere-runtime` on the compile classpath. At runtime, discovery is the union of that index and the classpath scan — the index does not replace the scan.
 
-If a module of your own loads classes by name, declare them by implementing `org.atmosphere.nativeimage.NativeImageMetadataProvider` and registering the implementation under `META-INF/services/`. `NativeImageMetadata.collect()` merges every provider on the classpath and feeds both Spring Boot starters and the Quarkus deployment processor; `atmosphere-runtime` is currently the only Atmosphere module that ships one.
+If a module of your own loads classes by name, declare them by implementing `org.atmosphere.nativeimage.NativeImageMetadataProvider` and registering the implementation under `META-INF/services/`. `NativeImageMetadata.collect()` merges every provider on the classpath and feeds both Spring Boot starters and the Quarkus deployment processor. `atmosphere-runtime`, `atmosphere-ai`, `atmosphere-checkpoint`, `atmosphere-coordinator`, `atmosphere-sandbox` and `atmosphere-verifier` each ship one. A provider also names, in `serviceInterfaces()`, the interfaces its module looks up with `ServiceLoader`; the Quarkus extension registers their providers for the image, since Quarkus turns off GraalVM's own `ServiceLoader` registration.
 
 ## Client Migration
 

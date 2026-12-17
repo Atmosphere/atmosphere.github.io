@@ -226,7 +226,7 @@ public final class MyMetadataProvider implements NativeImageMetadataProvider {
 }
 ```
 
-`NativeImageMetadata.collect()` merges every provider on the classpath and feeds all three integrations -- this starter, the Spring Boot 3 starter, and the Quarkus deployment processor -- each of which previously carried its own transcription of one hardcoded list. `atmosphere-runtime` is currently the only module that ships a provider service file; the SPI is the extension point for modules and applications, not a set of per-module providers that already exist.
+`NativeImageMetadata.collect()` merges every provider on the classpath and feeds all three integrations -- this starter, the Spring Boot 3 starter, and the Quarkus deployment processor -- each of which previously carried its own transcription of one hardcoded list. `atmosphere-runtime` (`CoreNativeImageMetadataProvider`, `PoolNativeImageMetadataProvider`), `atmosphere-ai`, `atmosphere-checkpoint`, `atmosphere-coordinator`, `atmosphere-sandbox` and `atmosphere-verifier` each ship a provider service file; the SPI is also the extension point for your own modules and applications.
 
 ## `@AiEndpoint` annotation surfaces (new in 4.0.36)
 

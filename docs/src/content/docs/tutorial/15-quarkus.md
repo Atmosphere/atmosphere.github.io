@@ -131,6 +131,8 @@ The `AtmosphereProcessor` (in the deployment module) runs `@BuildStep` methods d
 
 8. **Encoder/Decoder registration**: Scans `@Message` and `@Ready` annotations for `encoders()` and `decoders()` arrays and registers those classes for reflection.
 
+9. **ServiceLoader provider registration** (`registerServiceProviders`): Quarkus turns off GraalVM's own `ServiceLoader` registration, so for every interface a `NativeImageMetadataProvider` names in `serviceInterfaces()`, the step registers every provider listed under `META-INF/services/<interface>` on the application's classpath, and logs what it registered at `INFO`.
+
 ### Runtime components
 
 | Class | Role |
