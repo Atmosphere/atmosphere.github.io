@@ -18,11 +18,57 @@ native image has no `.class` files to scan — so the binary answered a health U
 every annotated endpoint was dead. The 4.0.65-SNAPSHOT section below covers the fix and
 states exactly which path CI drives and which paths it leaves unproven.
 
-The latest build tracks **Spring Boot 4.1.1**, **Quarkus 3.39.5**,
-**Jackson 3.2.3**, and **atmosphere.js 5.0.48**, and requires **JDK 21** as a minimum.
+The latest build tracks **Spring Boot 4.2.0**, **Quarkus 3.39.5** (and **Quarkus 4.0.1**
+on the `atmosphere-quarkus4-*` line), **Jackson 3.2.3**, and **atmosphere.js 5.0.55**, and
+requires **JDK 21** as a minimum.
 
 This page is a highlights reel. For the per-patch history, see the
 [CHANGELOG](https://github.com/Atmosphere/atmosphere/blob/main/CHANGELOG.md).
+
+## 4.0.81-SNAPSHOT — Ask a person, park the run; verified agent plans
+
+Not in a release yet: everything in this section was added after 4.0.80.
+
+**Typed human input.** A `@Prompt` body on `@AiEndpoint`, `@Agent` or
+`@Coordinator` can take a `HumanDesk` and ask a person a question with a typed
+answer: `desk.ask(HumanQuestion.of("refund", "How much should we refund?", Refund.class))`
+returns a sealed `HumanAnswer` — `Given`, `Declined`, `Expired` or `Withdrawn`.
+`humanInput = true` on the same annotations offers the model a built-in
+`ask_human` tool on every runtime. The question reaches the client as a
+`human-input-required` frame; atmosphere.js reports it through `onHumanInput`
+and answers with `handle.answer(requestId, value)` or `handle.decline(...)`,
+and the Atmosphere Console shows a question card.
+
+**Parked runs.** In a durable run, a question that outlives its turn parks the
+run instead of holding a thread: the run's state stays in the effect journal,
+and the answer — or the question's deadline — wakes it and drives the
+`@Prompt` body again, replaying what it already did from the journal. Parked
+runs survive a restart. The Spring Boot 3 and 4 starters and the Quarkus 3 and
+4 extensions park by default once durable runs are on over the bundled SQLite
+journal; `atmosphere.ai.human.max-parked-runs` (Quarkus:
+`quarkus.atmosphere.ai.human.max-parked-runs`) bounds them, 256 by default, `0`
+turns parking off. The admin adds `atmosphere_list_parked_runs`,
+`atmosphere_run_output` and `atmosphere_cancel_parked_run`. See
+[Human Input (HumanDesk)](/docs/reference/human-input/).
+
+**Verified agent plans.** The plan AST of `atmosphere-verifier` gains three
+node kinds — `DelegateNode`, `FanOutNode` (gather rules `all`, `first`,
+`firstWhere`, `atLeast`, each with an optional deadline) and `HumanGateNode` —
+and every verifier checks them, fan-out branches in any order and subset. A
+`@Coordinator` declares a plan in an `@Orchestration` method, verified when the
+coordinator registers, and runs it with `AgentFleet.execute(...)`, which
+returns a `PlanOutcome`. An application `Policy` (a Spring or Quarkus bean)
+narrows which agents and skills a plan may call. See
+[Verified Plans](/docs/agents/coordinator/#verified-plans-orchestration) and
+[Plan-and-Verify](/docs/tutorial/33-plan-and-verify/#agent-plans-delegates-fan-outs-and-human-gates).
+
+**`ServiceLoader` providers in Quarkus native images.** Quarkus turns off
+GraalVM's own `ServiceLoader` registration, so Atmosphere's SPI lookups came
+back empty in a Quarkus native image. Modules now name the interfaces they look
+up in `NativeImageMetadataProvider.serviceInterfaces()`, and the Quarkus
+extensions register every provider of them on the application's classpath.
+Native CI proves the `AgentRuntime` lookup on Quarkus 3; the Quarkus 4 line is
+not built natively in CI. See [Quarkus — ServiceLoader providers](/docs/integrations/quarkus/#serviceloader-providers).
 
 ## 4.0.72-SNAPSHOT — Act on what the model is sure of: confidence routing, decision models, intent routing
 
