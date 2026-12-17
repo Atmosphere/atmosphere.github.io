@@ -199,7 +199,7 @@ carries the protocol version in `params._meta` or calls `server/discover`; the
 | **Operability headers** | `Mcp-Method` / `Mcp-Name` routing headers, validated against the request body. |
 | **Cacheable list/read** | `ttlMs` and `cacheScope` (`public` / `private`) on `tools/list`, `resources/list`, and `resources/read` results. |
 | **W3C trace context** | `traceparent` / `tracestate` / `baggage` read from `_meta` and bridged into the OpenTelemetry span (with `atmosphere-tracing`). |
-| **Tasks extension** | `io.modelcontextprotocol/tasks`. A `@McpTool(longRunning = true)` call returns a task handle polled via `tasks/get`. |
+| **Tasks extension** | `io.modelcontextprotocol/tasks`. A `@McpTool(longRunning = true)` call returns a task handle polled via `tasks/get`. Tasks are visible only to the client that created them — see [Task visibility](#task-visibility). |
 | **Multi-round-trip** | `InputRequiredResult` + base64 `requestState` — the server requests more input mid-call and resumes statelessly on any instance. |
 | **JSON Schema 2020-12** | Tool input schemas advertise the `2020-12` dialect via `$schema`. |
 | **Extensions framework** | Reverse-DNS capability map; Tasks and Apps register as official extensions. |
@@ -210,6 +210,19 @@ carries the protocol version in `params._meta` or calls `server/discover`; the
 This is the **server** track. The outbound `atmosphere-mcp-client` wraps the official MCP
 Java SDK and cannot yet negotiate the `2026-07-28` stateless model — that waits on upstream
 SDK support.
+:::
+
+### Task visibility
+
+A task is visible only to the client that created it, on both the session (`tools/call` with `params.task`, `tasks/list`, `tasks/get`, `tasks/result`, `tasks/cancel`) and the stateless (`tasks/get`, `tasks/update`, `tasks/cancel`) dialects. The client is its authenticated principal when the request carries one (the container's `getUserPrincipal()`, or the principal a `TokenValidator` accepted), so the same principal reaches its tasks from any session; otherwise it is the initialized MCP session (a WebSocket connection carries its own).
+
+- A task of another client is answered exactly as an unknown task id, and `tasks/list` lists only the caller's tasks.
+- On the session dialect, a task-augmented `tools/call` or a `tasks/list` with neither a principal nor an initialized session is refused (`-32600`).
+- A stateless request with neither creates a task that only its random task id reaches; such a task is never listed.
+- When an MCP session closes (DELETE, WebSocket close, idle eviction, shutdown), the tasks it owns are cancelled and removed.
+
+:::note[Security fix in 4.0.80]
+Up to 4.0.79, any client with a session on the same MCP handler could list, read, resume or cancel another client's task ([GHSA-69hv-v23g-96gj](https://github.com/Atmosphere/atmosphere/security/advisories/GHSA-69hv-v23g-96gj)). 4.0.80 (`atmosphere-mcp`) records each task's owner and adds the rules above.
 :::
 
 ### MCP Apps (SEP-1865)
@@ -224,12 +237,25 @@ Bridge** — JSON-RPC over `postMessage` — is **bidirectional**:
 - **Host → App** — the app declares `appCapabilities.tools`, and the host lists and calls
   the app's own registered tools.
 
-When a distinct origin is available (the `atmosphere.mcp-sandbox-origin` config, or the
-`localhost`↔`127.0.0.1` sibling in development), the console renders apps through a
-**separate-origin sandbox proxy**: a proxy iframe at a different origin renders the
-untrusted HTML in a nested opaque-origin iframe with a derived CSP. With no distinct
-origin it falls back to an opaque-origin sandboxed iframe (`allow-scripts`, no
-`allow-same-origin`).
+The console renders every app through a **sandbox proxy** (`sandbox.html`). When a distinct
+origin is available (the `atmosphere.mcp-sandbox-origin` config, or the
+`localhost`↔`127.0.0.1` sibling in development), the proxy is loaded from that origin.
+Otherwise it is loaded from the console's own origin, sandboxed without
+`allow-same-origin`, so the proxy runs in an opaque origin. Either way the app runs in a
+frame nested under the proxy, and the proxy's `frame-src 'none'` keeps that frame on the
+app: a link in the app cannot load another page into it, so no other page can reach the
+bridge. The same policy is inherited by the app, so an app cannot embed frames (its
+`frameDomains` are not honoured).
+
+:::note[Security fix in 4.0.79]
+Up to 4.0.78, a page loaded into the app frame by a link inside an MCP App kept the
+console's live bridge and could call MCP methods with the console user's session
+([GHSA-7pv2-45j2-rhgj](https://github.com/Atmosphere/atmosphere/security/advisories/GHSA-7pv2-45j2-rhgj)).
+4.0.79 fixes it in `atmosphere-spring-boot-starter`, `atmosphere-spring-boot3-starter` and
+`atmosphere-quarkus-admin-extension`: the proxy shuts the relay for a view whose frame
+loads again, pins the host's origin from its first message, and the console accepts
+bridge messages only from the proxy's origin.
+:::
 
 ### Authorization
 
