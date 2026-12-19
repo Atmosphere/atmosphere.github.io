@@ -87,7 +87,7 @@ All properties are under the `quarkus.atmosphere.*` prefix:
 
 ### `AgentDirectory`
 
-On both lines, servlet or Vert.x container, `@Inject AgentDirectory` gives the application's directory of agents callable from Java in-process. Its producer waits for the framework to start, as a WebSocket endpoint does, so a bean created before Atmosphere starts should inject `Instance<AgentDirectory>` and resolve it later. On `main`, not in 4.0.80. See [In-process calls](/docs/reference/ai/#in-process-calls-agentdirectory).
+On both lines, servlet or Vert.x container, `@Inject AgentDirectory` gives the application's directory of agents callable from Java in-process. Its producer waits for the framework to start, as a WebSocket endpoint does, so a bean created before Atmosphere starts should inject `Instance<AgentDirectory>` and resolve it later. New in 4.0.81. See [In-process calls](/docs/reference/ai/#in-process-calls-agentdirectory).
 
 ### Parked runs
 

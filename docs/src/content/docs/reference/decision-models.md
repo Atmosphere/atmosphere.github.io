@@ -7,8 +7,8 @@ description: "DecisionModel SPI — typed choice, score and yes/no answers with 
 
 `DecisionModel` (package `org.atmosphere.ai.decision`, module `atmosphere-ai`) is a small SPI, separate from `AgentRuntime`, for models that **decide** rather than write. Given some state and up to 64 questions, it returns one typed answer per question. Nothing streams. Each question is evaluated in isolation — no question sees another's text — and the questions run in parallel.
 
-:::note[Not in a release yet]
-The `org.atmosphere.ai.decision` package was added after 4.0.71 and ships in the next release. It is on `main` (4.0.72-SNAPSHOT).
+:::note[New in 4.0.72]
+The `org.atmosphere.ai.decision` package ships since 4.0.72.
 :::
 
 ```java
@@ -88,9 +88,9 @@ These probabilities are the model's own token probabilities over the allowed val
 
 ## External decision models
 
-A `DecisionModel` registered through `META-INF/services` is selected ahead of the `RuntimeDecisionModel` fallback while it reports `isAvailable()`. The [TypeSafe adapter](/docs/integrations/typesafe/) (`atmosphere-ai-decision-typesafe`, not in a release yet) is one: a model over the TypeSafe System One API whose answers carry the provider's distribution and the confidence source `PROVIDER_DISTRIBUTION`. Its page covers how the resolver treats a registration that is not answering yet.
+A `DecisionModel` registered through `META-INF/services` is selected ahead of the `RuntimeDecisionModel` fallback while it reports `isAvailable()`. The [TypeSafe adapter](/docs/integrations/typesafe/) (`atmosphere-ai-decision-typesafe`, since 4.0.72) is one: a model over the TypeSafe System One API whose answers carry the provider's distribution and the confidence source `PROVIDER_DISTRIBUTION`. Its page covers how the resolver treats a registration that is not answering yet.
 
-The [Spring AI adapter](/docs/integrations/spring-ai/#decision-models) (`atmosphere-spring-ai`, not in a release yet) is an external model of another kind: not a `META-INF/services` registration, it registers the application's Spring AI 2.1 `DecisionModel` bean through `DecisionModelResolver.register(environment, model)` at priority 200, so it is selected ahead of TypeSafe's (100).
+The [Spring AI adapter](/docs/integrations/spring-ai/#decision-models) (`atmosphere-spring-ai`, since 4.0.81) is an external model of another kind: not a `META-INF/services` registration, it registers the application's Spring AI 2.1 `DecisionModel` bean through `DecisionModelResolver.register(environment, model)` at priority 200, so it is selected ahead of TypeSafe's (100).
 
 ## Consumers
 

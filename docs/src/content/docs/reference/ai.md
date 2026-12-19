@@ -420,8 +420,8 @@ The CLI scaffolds the opt-in block for you: `atmosphere new my-app --template ai
 
 ## Confidence Signals
 
-:::note[Not in a release yet]
-Decision-level confidence (`DECISION_LOGPROBS`), confidence routing, decision models, intent routing and the governance feedback frames below were added after 4.0.71 and ship in the next release. They are on `main` (4.0.72-SNAPSHOT).
+:::note[New in 4.0.72]
+Decision-level confidence (`DECISION_LOGPROBS`), confidence routing, decision models, intent routing and the governance feedback frames below ship since 4.0.72.
 :::
 
 Every completed turn can carry an `AiConfidence`: an `aggregate` in `[0, 1]` (or unknown) and a `Source` that says how it was derived. Callers weight it by source:
@@ -642,7 +642,7 @@ A turn is read three ways that share one dispatch and one classification of how 
 - **Who and what.** `principal(...)` reaches `AiRequest.userId()`, so lineage rows name a subject; the pipeline records it as given and does **not** authenticate it. `metadata(key, value)` refuses the keys in `TurnSpec.RESERVED_METADATA_KEYS`, which the pipeline sets itself.
 - **Not the WebSocket path.** Interceptors that need an `AtmosphereResource` do not run, a [durable run](/docs/reference/durable-runs/) records no model turn, and a `HumanDesk` question asked on an in-process turn never parks.
 
-Not in a release yet: `AgentDirectory` and the `org.atmosphere.ai.invoke` API are on `main` (4.0.81-SNAPSHOT), not in 4.0.80.
+`AgentDirectory` and the `org.atmosphere.ai.invoke` API are new in 4.0.81.
 
 ## Durable Agent Runs
 
@@ -789,7 +789,7 @@ A tool approval parks on the node that ran the turn. Behind a load balancer the 
 - **Still in memory.** The relay moves an answer between live nodes; a pending approval still does not survive a restart of the node that holds it.
 - **Not for human input.** An answer to a question a `@Prompt` body asked through `HumanDesk` (`/__approval/hin_…`) is never relayed: it must reach the node whose turn asked it. Answers over A2A and AG-UI are not relayed either.
 
-Not in a release yet: the key and the installation are on `main` (4.0.81-SNAPSHOT); in 4.0.80 and earlier nothing installed the relay.
+The key and the installation are new in 4.0.81; in 4.0.80 and earlier nothing installed the relay.
 
 ### ADK ToolConfirmation Bridge
 

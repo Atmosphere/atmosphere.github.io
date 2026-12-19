@@ -9,8 +9,8 @@ description: "DecisionModel adapter for the TypeSafe System One API — typed ch
 
 It is not an `AgentRuntime`: it does not stream, chat or call tools. Once it is available it becomes the model behind the decision consumers — the `LLM_CLASSIFIER` injection, scope and moderation tiers, and intent routing.
 
-:::caution[Not in a release yet]
-The module is not part of 4.0.71 or any earlier release. This page describes it ahead of the release that includes it.
+:::note[New in 4.0.72]
+The module ships since 4.0.72; 4.0.71 and earlier releases do not include it.
 :::
 
 ## What was verified, and how

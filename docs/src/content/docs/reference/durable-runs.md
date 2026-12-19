@@ -17,11 +17,10 @@ Durable runs are **off by default**. They ship in `atmosphere-ai` (package
 is in the [`atmosphere-ai` README](https://github.com/Atmosphere/atmosphere/blob/main/modules/ai/README.md#durable-agent-runs-deterministic-replay),
 section *Durable Agent Runs*.
 
-:::note[Not in a release yet]
+:::note[New in 4.0.81]
 Recording the `@Prompt` input, model turns, memory writes and a coordinator's
 agent calls, re-invoking the `@Prompt` body on resume, journal encryption and
-the startup log of recordable steps are on `main` (4.0.81-SNAPSHOT), not in
-4.0.80. A node on 4.0.80 or earlier sharing a journal with a newer one: see
+the startup log of recordable steps are new in 4.0.81. A node on 4.0.80 or earlier sharing a journal with a newer one: see
 [Nodes on different versions](#nodes-on-different-versions).
 :::
 

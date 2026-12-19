@@ -25,9 +25,7 @@ requires **JDK 21** as a minimum.
 This page is a highlights reel. For the per-patch history, see the
 [CHANGELOG](https://github.com/Atmosphere/atmosphere/blob/main/CHANGELOG.md).
 
-## 4.0.81-SNAPSHOT — Ask a person, park the run; verified agent plans
-
-Not in a release yet: none of this section is in 4.0.80.
+## 4.0.81 — Ask a person, park the run; verified agent plans
 
 **Typed human input.** A `@Prompt` body on `@AiEndpoint`, `@Agent` or
 `@Coordinator` can take a `HumanDesk` and ask a person a question with a typed
@@ -114,9 +112,7 @@ half-open socket in a busy room is closed; pair the bound with a client
 heartbeat (`CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS`), as the samples do. See
 [WebSocket — WiFi and network outages](/docs/tutorial/07-websocket/#wifi-and-network-outages).
 
-## 4.0.72-SNAPSHOT — Act on what the model is sure of: confidence routing, decision models, intent routing
-
-Not in a release yet: everything in this section was added after 4.0.71.
+## 4.0.72 — Act on what the model is sure of: confidence routing, decision models, intent routing
 
 **Confidence routing.** Emitting a confidence routes nothing; the only consumer
 was `ConfidenceThresholdGuardrail`, which blocks the stream. `ConfidenceRouting` now routes each completed turn on it — `ACT` at or above
@@ -187,8 +183,7 @@ frames before `complete`, rendered by the Console as **Governance guidance
 applied**. Only lines that reached the model are reported, and never on a
 broadcast room reply.
 
-**TypeSafe adapter.** `atmosphere-ai-decision-typesafe` (on `main`, not
-released) is a `DecisionModel` over the TypeSafe System One API, whose answers carry the
+**TypeSafe adapter.** `atmosphere-ai-decision-typesafe` (since 4.0.72) is a `DecisionModel` over the TypeSafe System One API, whose answers carry the
 provider's own distribution (confidence source `PROVIDER_DISTRIBUTION`). Its
 successful-answer path is verified against fixtures copied from TypeSafe's
 documentation; only the invalid-key path has been exercised live.
@@ -197,7 +192,7 @@ See [Decision Models](/docs/reference/decision-models/), the
 [AI reference](/docs/reference/ai/#confidence-routing) and the
 [TypeSafe adapter](/docs/integrations/typesafe/).
 
-## 4.0.65-SNAPSHOT — `@ManagedService` under GraalVM Native Image
+## 4.0.65 — `@ManagedService` under GraalVM Native Image
 
 **What CI asserts.** `.github/workflows/native-image-ci.yml` builds two real native
 binaries — `samples/spring-boot-chat` on the Spring Boot 4 starter and
@@ -248,7 +243,7 @@ list.
 In 4.0.65 `atmosphere-runtime` was the only module that shipped a provider service
 file (`CoreNativeImageMetadataProvider` and `PoolNativeImageMetadataProvider`). The SPI
 exists so that your modules — and further Atmosphere modules — can contribute
-without any integration being edited; since 4.0.81-SNAPSHOT `atmosphere-ai`,
+without any integration being edited; since 4.0.81 `atmosphere-ai`,
 `atmosphere-checkpoint`, `atmosphere-coordinator`, `atmosphere-sandbox` and
 `atmosphere-verifier` ship one too.
 
@@ -280,7 +275,7 @@ At runtime, discovery is the **union** of the classpath scan and every index fou
 `classpath*:` — deliberately not "index wins". An index is per-artifact, and letting one
 short-circuit the scan let a single jar hide every other jar's classes.
 
-## 4.0.63-SNAPSHOT — Run `Workflow<S>` on Temporal
+## 4.0.63 — Run `Workflow<S>` on Temporal
 
 `Workflow.run()` now resolves its durable-execution backend through the
 `DurableExecutionProvider` ServiceLoader SPI — the in-tree step engine is the
@@ -322,7 +317,7 @@ distilling a smaller model. See the
 [Session Tape reference](/docs/reference/tape/) and the
 [Session Tape & Replay tutorial](/docs/tutorial/36-session-tape/).
 
-## 4.0.60-SNAPSHOT — Deep-agent harness on by default
+## 4.0.60 — Deep-agent harness on by default
 
 Atmosphere agents are now **deep agents out of the box**. A new `harness()`
 attribute — typed by the `Harness` enum (`MEMORY`, `CACHE`, `DELEGATION`,
@@ -390,7 +385,7 @@ The outbound `atmosphere-mcp-client` still tracks the official MCP Java SDK and 
 the session protocol; stateless client negotiation waits on upstream SDK support. See the
 [MCP reference](/docs/reference/mcp/#mcp-2026-07-28-release-candidate).
 
-## 4.0.50-SNAPSHOT — Code-as-action sandbox
+## 4.0.50 — Code-as-action sandbox
 
 A model can now accomplish a task by **writing code** rather than negotiating
 many fine-grained tool calls. The `code_exec` tool runs that code — bash,
@@ -418,7 +413,7 @@ iterates: write → run → observe → revise.
 > deliberately, pin the image, and size the resource caps before enabling it in
 > production.
 
-## 4.0.49-SNAPSHOT — Event-sourced coordination journal
+## 4.0.49 — Event-sourced coordination journal
 
 The coordinator gains a full event-sourced runtime contract — every
 `CoordinationJournal` event now carries causal lineage in an
@@ -456,7 +451,7 @@ forks an alternate, replays again, and verifies both branches survive.
 See the [Coordinator reference](/docs/reference/coordinator/) for the full
 surface.
 
-## 4.0.46-SNAPSHOT — Enterprise console + capability parity
+## 4.0.46 — Enterprise console + capability parity
 
 The current development line closes the seven gist gaps that the
 `feat/ai-gap-fixes` review flagged. Highlights:

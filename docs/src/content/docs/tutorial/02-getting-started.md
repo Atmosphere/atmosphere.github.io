@@ -193,7 +193,7 @@ public class Chat {
 Here is what each piece does:
 
 - **`@ManagedService(path = "/chat")`** -- registers this class as a real-time endpoint at `/chat`. Atmosphere creates a `Broadcaster` for this path and subscribes every connecting client.
-- **`atmosphereConfig = { MAX_INACTIVE + "=120000", CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS + "=30" }`** -- closes a connection the server has heard nothing from for 120 seconds, and asks each client for a heartbeat every 30 seconds so a quiet but live client stays. On WebSocket a message the server writes does not count as hearing from the client (on `main`; in 4.0.80 and earlier it did), so without the client heartbeat a quiet WebSocket tab is closed after 120 seconds.
+- **`atmosphereConfig = { MAX_INACTIVE + "=120000", CLIENT_HEARTBEAT_INTERVAL_IN_SECONDS + "=30" }`** -- closes a connection the server has heard nothing from for 120 seconds, and asks each client for a heartbeat every 30 seconds so a quiet but live client stays. On WebSocket a message the server writes does not count as hearing from the client (since 4.0.81; in 4.0.80 and earlier it did), so without the client heartbeat a quiet WebSocket tab is closed after 120 seconds.
 - **`@Inject` fields** -- Atmosphere injects `Broadcaster` (via `@Named` with the path), `AtmosphereResource`, and `AtmosphereResourceEvent` automatically. Uses `jakarta.inject.Inject` and `jakarta.inject.Named`.
 - **`@Ready`** -- called when a client connection is suspended and ready to receive messages.
 - **`@Disconnect`** -- called when the client disconnects. The `AtmosphereResourceEvent` tells you whether the disconnect was clean (`isClosedByClient()`) or unexpected (`isCancelled()`).

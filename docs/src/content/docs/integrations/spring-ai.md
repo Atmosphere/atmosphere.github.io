@@ -17,7 +17,7 @@ description: "AgentRuntime backed by Spring AI ChatClient"
 </dependency>
 ```
 
-The adapter is built and tested against Spring AI 2.1.0 on `main` (4.0.81-SNAPSHOT); 4.0.80 used Spring AI 2.0.0.
+The adapter is built and tested against Spring AI 2.1.0 since 4.0.81; 4.0.80 used Spring AI 2.0.0.
 
 ## How It Works
 
@@ -92,7 +92,7 @@ Spring AI 2.1's OpenAI model starter creates a decision model bean unless `sprin
 
 The consumers that resolve a model on every check (the scope and moderation `LLM_CLASSIFIER` tiers built without an explicit model, and intent routing) ask the registered model from the next check on. The `LLM_CLASSIFIER` injection tier builds its classifier once: it asks the registered model only when it is built after the registration.
 
-Not in a release yet: the adapter is on `main` (4.0.81-SNAPSHOT), which compiles and tests against Spring AI 2.1.0.
+The adapter is new in 4.0.81, built and tested against Spring AI 2.1.0.
 
 ## Samples
 

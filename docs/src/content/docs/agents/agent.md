@@ -86,7 +86,7 @@ An agent that declares `responseAs` answers with that type on its WebSocket path
 
 Each listed surface asks the model for the type's JSON on every turn. Listing a surface without a `responseAs` fails the agent's registration. A headless agent has no `@Prompt` turn, so `responseAsOn` has no effect there (logged as a warning). [`@Coordinator`](/docs/agents/coordinator/) takes the same attribute for its A2A and AG-UI surfaces; it serves no OpenAI-compatible surface, so `OPENAI` is refused there.
 
-`responseAsOn` is on `main` (4.0.81-SNAPSHOT), not in 4.0.80.
+`responseAsOn` is new in 4.0.81.
 
 ## Calling an agent from Java
 
@@ -97,7 +97,7 @@ Ticket ticket = agents.agent("support").turn(text).as(Ticket.class)
         .principal(user).call().entityOrThrow();
 ```
 
-Spring Boot exposes the directory as a bean, Quarkus as an `@Inject`able CDI bean, and a `@Prompt` or `@AiTool` method may declare it as a parameter. On `main` (4.0.81-SNAPSHOT), not in 4.0.80. See [In-process calls](/docs/reference/ai/#in-process-calls-agentdirectory).
+Spring Boot exposes the directory as a bean, Quarkus as an `@Inject`able CDI bean, and a `@Prompt` or `@AiTool` method may declare it as a parameter. New in 4.0.81. See [In-process calls](/docs/reference/ai/#in-process-calls-agentdirectory).
 
 ## Full-Stack vs Headless Mode
 

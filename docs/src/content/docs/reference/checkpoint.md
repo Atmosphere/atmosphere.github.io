@@ -197,7 +197,7 @@ var journal = new SqliteEffectJournal(Path.of("runs.db"), 10_000, 2_000, cipher)
 - **Hosts.** The Spring Boot starters read the journal key from `atmosphere.durable-runs.encryption-key` (a `CheckpointCipher` bean takes precedence); the Quarkus extensions read the run-time key `quarkus.atmosphere.durable-runs.encryption-key`. The hosts install a cipher on the effect journal only: the `SqliteCheckpointStore` the Quarkus extension builds, the resume run journal and the session tape store stay in clear.
 - **Mixed versions.** A node on a release before this support returns an encrypted payload as its `enc:v1:` string instead of failing. Enable the key only once every node sharing the store is upgraded.
 
-`SqliteCheckpointStore` takes a cipher in released versions; the effect journal's encryption (`SqliteEffectJournal` with a cipher, and the `durable-runs.encryption-key` keys) is on `main` (4.0.81-SNAPSHOT), not in 4.0.80.
+`SqliteCheckpointStore` takes a cipher in released versions; the effect journal's encryption (`SqliteEffectJournal` with a cipher, and the `durable-runs.encryption-key` keys) is new in 4.0.81.
 
 ## Relationship to Durable Sessions
 

@@ -250,7 +250,7 @@ Configure your load balancer to route by:
 
 ## Tool Approvals Across Nodes
 
-A `@RequiresApproval` tool parks on the node that ran the turn, and by default only that node can resolve the reviewer's answer. Behind a load balancer without affinity the answer can land elsewhere. Set `atmosphere.ai.approval.cluster-relay=true` (env `LLM_APPROVAL_CLUSTER_RELAY`, off by default) and an AI endpoint re-broadcasts an answer it cannot resolve on the `/__atmosphere/approvals` channel; the node holding the approval resolves it. The relay rides the Redis or Kafka broadcaster configured above, so enable it only where that bus is trusted. Answers to `HumanDesk` questions are never relayed. On `main` (4.0.81-SNAPSHOT), not in 4.0.80. See [Approve on any node](/docs/reference/ai/#approve-on-any-node-cluster-relay).
+A `@RequiresApproval` tool parks on the node that ran the turn, and by default only that node can resolve the reviewer's answer. Behind a load balancer without affinity the answer can land elsewhere. Set `atmosphere.ai.approval.cluster-relay=true` (env `LLM_APPROVAL_CLUSTER_RELAY`, off by default) and an AI endpoint re-broadcasts an answer it cannot resolve on the `/__atmosphere/approvals` channel; the node holding the approval resolves it. The relay rides the Redis or Kafka broadcaster configured above, so enable it only where that bus is trusted. Answers to `HumanDesk` questions are never relayed. New in 4.0.81. See [Approve on any node](/docs/reference/ai/#approve-on-any-node-cluster-relay).
 
 ## Testing Clustering Locally
 

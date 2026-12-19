@@ -62,7 +62,7 @@ When `@Prompt` calls `session.stream(message)`, the real `AiPipeline` runs (LLM 
 
 ### Typed answers
 
-An `@Agent` or `@Coordinator` that declares `responseAs` and lists `ProtocolSurface.AG_UI` in `responseAsOn` asks the model for the type's JSON on its AG-UI turns: each parsed field reaches the client as a `STATE_DELTA` patch under `/entity/fields/`, then the parsed object as a `STATE_SNAPSHOT`. Not listed, the AG-UI client receives text. See [Typed answers on the protocol surfaces](/docs/agents/agent/#typed-answers-on-the-protocol-surfaces). On `main`, not in 4.0.80.
+An `@Agent` or `@Coordinator` that declares `responseAs` and lists `ProtocolSurface.AG_UI` in `responseAsOn` asks the model for the type's JSON on its AG-UI turns: each parsed field reaches the client as a `STATE_DELTA` patch under `/entity/fields/`, then the parsed object as a `STATE_SNAPSHOT`. Not listed, the AG-UI client receives text. See [Typed answers on the protocol surfaces](/docs/agents/agent/#typed-answers-on-the-protocol-surfaces). New in 4.0.81.
 
 ### No-key demo fallback
 
