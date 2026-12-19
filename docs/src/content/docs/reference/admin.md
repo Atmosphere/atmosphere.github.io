@@ -85,7 +85,7 @@ Returns an aggregated snapshot:
 ```json
 {
   "status": "UP",
-  "version": "4.0.80",
+  "version": "4.0.81",
   "connections": 3,
   "broadcasters": 12,
   "handlers": 12,
