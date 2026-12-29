@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # ──────────────────────────────────────────────────────────────
-# update-doc-versions.sh — Sync tutorial + website with Atmosphere release
+# update-doc-versions.sh — Sync the tutorial with an Atmosphere release
 #
 # Usage: ./scripts/update-doc-versions.sh <release-version>
 #   e.g.: ./scripts/update-doc-versions.sh 4.0.37
 #
 # Companion to the main repo's scripts/update-doc-versions.sh. This
 # script runs inside the atmosphere.github.io repo and updates every
-# stale version reference across the Starlight tutorial and the
-# Async-IO landing site so a new release of atmosphere/atmosphere
+# stale version reference across the Starlight tutorial so a new release of atmosphere/atmosphere
 # never leaves the docs site claiming SNAPSHOT or the previous tag.
 #
 # Release 4.0.36 shipped with 23 stale `4.0.36-SNAPSHOT` references
@@ -109,22 +108,6 @@ WHATS_NEW="$ROOT/docs/src/content/docs/whats-new.md"
 if [ -f "$WHATS_NEW" ] && grep -q 'Current release' "$WHATS_NEW" 2>/dev/null; then
     sedi -E "s|(Current release[^\`]*\`)[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?(\`)|\1${VERSION}\3|g" "$WHATS_NEW"
     echo "   docs/src/content/docs/whats-new.md (Current release callout)"
-fi
-
-# ── 5. Astro website hero stat values ──
-# The Async-IO landing site hero shows "N AI Runtimes" and similar
-# counts. Runtime count is NOT a version bump and must be updated by
-# a separate audit when a runtime is added/removed — NOT touched here.
-# This script only touches version-string patterns.
-
-# ── 6. website/ pinned version in Maven snippets (if any) ──
-if [ -d "$ROOT/website/src" ]; then
-    echo "── website/src pinned Maven snippets"
-    { find "$ROOT/website/src" -name '*.astro' -o -name '*.mdx' -o -name '*.md' 2>/dev/null | xargs grep -l '<version>[0-9]' 2>/dev/null || true; } | while read -r f; do
-        sedi "s|<version>[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*[^<]*</version>|<version>$VERSION</version>|g" "$f"
-        echo "   $f"
-        UPDATED=$((UPDATED + 1))
-    done
 fi
 
 echo ""

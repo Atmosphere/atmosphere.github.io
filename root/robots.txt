@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://atmosphere.github.io/docs/sitemap-index.xml
